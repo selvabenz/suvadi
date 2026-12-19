@@ -14,6 +14,7 @@
     book,
     meta,
     books,
+    translation,
     target,
     lang,
     textLang,
@@ -38,6 +39,7 @@
     book: Book;
     meta: BookMeta;
     books: BookMeta[];
+    translation: string;
     target: Ref | null;
     lang: Lang;
     textLang: string;
@@ -161,6 +163,8 @@
         <VerseCard
           verse={item.verse}
           label={label(item.ch, item.verse)}
+          {books}
+          {translation}
           {lang}
           {textLang}
           draft={!!meta.draft}
@@ -176,6 +180,7 @@
           onShare={() => onShare(ref, item.verse)}
           onExplain={(sel) => onExplain(ref, item.verse, sel)}
           {onTv}
+          {onNavigate}
         />
         {/if}
       </article>

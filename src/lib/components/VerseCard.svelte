@@ -1,14 +1,38 @@
+<script module lang="ts">
+  // Words wear a dotted underline, with a one-line hint under the verse, until
+  // the reader has tapped a word once on this device.
+  const HINT_KEY = 'suvadi:word-hint-done';
+  function hintDone(): boolean {
+    try {
+      return localStorage.getItem(HINT_KEY) === '1';
+    } catch {
+      return true;
+    }
+  }
+  let learned = $state(hintDone());
+  function learn() {
+    if (learned) return;
+    learned = true;
+    try {
+      localStorage.setItem(HINT_KEY, '1');
+    } catch { /* private mode: the hint returns next visit */ }
+  }
+</script>
+
 <script lang="ts">
-  import type { Lang, Selection, StudySection, Verse } from '../types';
+  import type { BookMeta, Lang, Ref, Selection, StudySection, Verse } from '../types';
   import { layoutVerse, selectionText, splitWords } from '../layout';
   import { tap } from '../gestures';
   import { fitWords } from '../fit';
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
+  import MarkerPopover from './MarkerPopover.svelte';
 
   let {
     verse,
     label,
+    books,
+    translation,
     lang,
     textLang,
     draft = false,
@@ -24,9 +48,13 @@
     onShare,
     onExplain,
     onTv,
+    onNavigate,
   }: {
     verse: Verse;
     label: string;
+    books: BookMeta[];
+    /** for the cross-reference popover's verse text */
+    translation: string;
     lang: Lang;
     textLang: string;
     /** the book comes from an unreleased source (some ULT books) */
@@ -44,6 +72,7 @@
     /** Open the explain sheet for the circled words, or the whole verse. */
     onExplain: (sel: Selection | null) => void;
     onTv: () => void;
+    onNavigate: (r: Ref) => void;
   } = $props();
 
   const lines = $derived(layoutVerse(verse));
@@ -59,22 +88,27 @@
     onLike();
   }
   // Footnote / cross-reference markers are inline text (not buttons), so a
-  // marker never wraps onto a line by itself, away from its word.
-  function activate(e: KeyboardEvent, section: StudySection) {
+  // marker never wraps onto a line by itself, away from its word. Tapping one
+  // shows the footnote, or the verses referred to, in a popover beside it.
+  let pop = $state<{ anchor: HTMLElement; kind: 'fn' | 'x'; i: number } | null>(null);
+  function showMarker(e: Event, kind: 'fn' | 'x', i: number) {
+    e.stopPropagation();
+    const anchor = e.currentTarget as HTMLElement;
+    pop = pop && pop.anchor === anchor ? null : { anchor, kind, i };
+  }
+  function activate(e: KeyboardEvent, kind: 'fn' | 'x', i: number) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onStudy(section);
+      showMarker(e, kind, i);
     }
   }
   function longPress() {
-    if (selecting) return;
     open = true;
     if (navigator.vibrate) navigator.vibrate(12);
   }
 
-  // Explain mode: ✦ turns the verse into tappable words; tapping words circles
-  // a phrase, and the pill (or ✦ again) opens the explanation.
-  let selecting = $state(false);
+  // Explain: every word is tappable. Tapping words marks a phrase and the pill
+  // explains it; the chip under the reference explains the whole verse.
   let sel = $state<{ a: number; b: number } | null>(null);
   const wordLines = $derived(splitWords(lines));
   const selection = $derived(sel ? selectionText(verse.text, wordLines, sel.a, sel.b) : null);
@@ -89,19 +123,28 @@
     else sel = { a: w, b: w };
   }
   function exitSelect() {
-    selecting = false;
     sel = null;
   }
-  function sparkle() {
-    if (!selecting) {
-      open = false;
-      selecting = true;
+  // A tap marks at once; if it turns out to be the first half of a double tap
+  // (a like), the marking is put back as it was.
+  let beforeTap: typeof sel = null;
+  function onTap(target: HTMLElement) {
+    beforeTap = sel;
+    const w = target.closest<HTMLElement>('[data-w]')?.dataset.w;
+    if (w === undefined) {
+      sel = null;
       return;
     }
-    explain();
+    open = false;
+    learn();
+    toggleWord(Number(w));
   }
-  function explain() {
-    const s = selection;
+  function doubleTap() {
+    sel = beforeTap;
+    like();
+  }
+  function explain(whole = false) {
+    const s = whole ? null : selection;
     exitSelect();
     onExplain(s);
   }
@@ -109,13 +152,13 @@
     return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
   }
   function onKey(e: KeyboardEvent) {
-    if (selecting && e.key === 'Escape') exitSelect();
+    if (sel && e.key === 'Escape') exitSelect();
   }
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<div class="scroll" use:tap={{ onDoubleTap: like, onLongPress: longPress }}>
+<div class="scroll" use:tap={{ onTap, onDoubleTap: doubleTap, onLongPress: longPress }}>
   <div class="body">
     {#if showHeadings && verse.heading}
       <h3 class="heading" lang={textLang}>{verse.heading}</h3>
@@ -128,42 +171,24 @@
       <p class="lead muted" lang={textLang}>{verse.lead}</p>
     {/if}
 
-    <div class="text" class:red={redLetters} class:selecting lang={textLang} use:fitWords>
-      {#if selecting}
-        {#each wordLines as line, li}
-          <span class="line {line.style}" class:first={li === 0}>
-            {#each line.items as it}
-              {#if it.t === 'word'}
-                <button
-                  class="w"
-                  class:wj={it.wj}
-                  class:sel={!!sel && it.w >= sel.a && it.w <= sel.b}
-                  onclick={() => toggleWord(it.w)}
-                >{it.s}</button>
-              {:else if it.t === 'space'}{it.s}
-              {:else if it.t === 'fn'}<span class="marker">{String.fromCharCode(97 + (it.i % 26))}</span>
-              {:else}<span class="marker">✱</span>{/if}
-            {/each}
-          </span>
-        {/each}
-      {:else}
-      {#each lines as line, li}
+    <div class="text" class:red={redLetters} class:cue={!learned} lang={textLang} use:fitWords>
+      {#each wordLines as line, li}
         <span class="line {line.style}" class:first={li === 0}>
-          {#each line.parts as part}
-            {#if part.t === 'text'}
-              <span class:wj={part.wj}>{part.s}</span>
-            {:else if part.t === 'fn'}
-              <span class="marker fn" role="button" tabindex="0" onclick={() => onStudy('footnotes')} onkeydown={(e) => activate(e, 'footnotes')} aria-label={t(lang, 'footnotes')}>{String.fromCharCode(97 + (part.i % 26))}</span>
-            {:else}
-              <span class="marker x" role="button" tabindex="0" onclick={() => onStudy('xrefs')} onkeydown={(e) => activate(e, 'xrefs')} aria-label={t(lang, 'irvXrefs')}>✱</span>
-            {/if}
+          {#each line.items as it}
+            {#if it.t === 'word'}<span class="w" class:wj={it.wj} class:sel={!!sel && it.w >= sel.a && it.w <= sel.b} data-w={it.w}>{it.s}</span>
+            {:else if it.t === 'space'}{it.s}
+            {:else if it.t === 'fn'}<span class="marker fn" class:on={pop?.kind === 'fn' && pop.i === it.i} role="button" tabindex="0" aria-haspopup="dialog" onclick={(e) => showMarker(e, 'fn', it.i)} onkeydown={(e) => activate(e, 'fn', it.i)} aria-label={t(lang, 'footnotes')}>{String.fromCharCode(97 + (it.i % 26))}</span>
+            {:else}<span class="marker x" class:on={pop?.kind === 'x' && pop.i === it.i} role="button" tabindex="0" aria-haspopup="dialog" onclick={(e) => showMarker(e, 'x', it.i)} onkeydown={(e) => activate(e, 'x', it.i)} aria-label={t(lang, 'irvXrefs')}>✱</span>{/if}
           {/each}
         </span>
       {/each}
-      {/if}
     </div>
 
     <p class="ref">{label}{#if draft} <span class="draft">{t(lang, 'draft')}</span>{/if}</p>
+    <div class="explainrow">
+      <button class="chip" onclick={() => explain(true)}><Icon name="sparkle" size={15} /> {t(lang, 'explainVerse')}</button>
+      {#if !learned}<p class="cuehint">{t(lang, 'selectHint')}</p>{/if}
+    </div>
   </div>
 
   {#key burst}
@@ -181,9 +206,6 @@
       <button onclick={() => { open = false; onTv(); }} aria-label={t(lang, 'tvOpen')} title={t(lang, 'tvOpen')}><Icon name="tv" /></button>
     </div>
   {/if}
-  <button class="ai" class:on={selecting} onclick={sparkle} aria-pressed={selecting} aria-label={t(lang, 'explain')} title={t(lang, 'explain')}>
-    <Icon name="sparkle" />
-  </button>
   <button class="like" class:liked onclick={like} aria-pressed={liked} aria-label={t(lang, 'like')} title={t(lang, 'like')}>
     <Icon name="heart" filled={liked} />
   </button>
@@ -192,15 +214,30 @@
   </button>
 </div>
 
-{#if selecting}
+{#if pop}
+  <MarkerPopover
+    anchor={pop.anchor}
+    kind={pop.kind}
+    index={pop.i}
+    {verse}
+    {books}
+    {lang}
+    {textLang}
+    {translation}
+    onClose={() => (pop = null)}
+    {onNavigate}
+    onMore={(k) => onStudy(k === 'fn' ? 'footnotes' : 'xrefs')}
+  />
+{/if}
+
+{#if selection}
   <div class="selbar" role="status">
-    <button class="btn primary" onclick={explain}>
+    <button class="btn primary" onclick={() => explain()}>
       <Icon name="sparkle" size={18} />
-      <span>{selection ? `${t(lang, 'explain')} “${clip(selection.text)}”` : t(lang, 'explainVerse')}</span>
+      <span>{t(lang, 'explain')} “{clip(selection.text)}”</span>
     </button>
     <button class="btn ghost x" onclick={exitSelect} aria-label={t(lang, 'exitSelect')} title={t(lang, 'exitSelect')}><Icon name="close" size={18} /></button>
   </div>
-  {#if !selection}<p class="hint">{t(lang, 'selectHint')}</p>{/if}
 {/if}
 
 <style>
@@ -262,7 +299,10 @@
     font-weight: 700;
     padding: 0 3px;
     line-height: 1;
+    border-radius: 4px;
+    transition: background-color 120ms, color 120ms;
   }
+  .marker.on { background: var(--accent-soft); color: var(--fg); }
 
   .rail {
     position: absolute;
@@ -284,23 +324,35 @@
   .rail button:active, .rail button.on { background: var(--accent-soft); }
   .rail button.set { color: var(--accent); }
   .rail .like.liked { color: var(--heart); }
-  .rail .ai { color: var(--accent); }
-  .rail .ai.on { background: var(--accent); color: var(--accent-fg); }
 
-  /* Word buttons in select mode look like the text they are. */
-  .text.selecting { -webkit-user-select: none; user-select: none; }
+  /* Every word can be tapped for an explanation. */
   .w {
-    display: inline;
-    padding: 0 1px;
-    margin: 0;
+    cursor: pointer;
     border-radius: 5px;
-    font: inherit;
-    color: inherit;
-    line-height: inherit;
-    text-align: inherit;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
+  /* Until the reader has tried it once, the words show that they can be tapped. */
+  .text.cue .w {
+    text-decoration: underline dotted;
+    text-decoration-color: var(--fg-muted);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.28em;
+  }
+  .explainrow { margin-top: 12px; text-align: var(--align, center); }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--r-pill);
+    background: var(--accent-soft);
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .chip:active { background: var(--line); }
+  .cuehint { margin: 6px 0 0; font-size: 13px; color: var(--fg-muted); }
   .text.red .w.wj { color: var(--wj); }
   .w.sel { background: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
   .selbar {
@@ -317,17 +369,6 @@
   .selbar .btn.primary { min-width: 0; box-shadow: var(--pill-shadow); }
   .selbar .btn.primary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .selbar .btn.x { padding: 8px 10px; background: var(--bg-elev); box-shadow: var(--pill-shadow); }
-  .hint {
-    position: absolute;
-    left: 0; right: 0;
-    bottom: calc(var(--nav-h) + var(--safe-bottom) + 70px);
-    text-align: center;
-    font-size: 13px;
-    color: var(--fg-muted);
-    margin: 0;
-    pointer-events: none;
-  }
-
   .burst {
     position: absolute;
     left: 50%; top: 50%;

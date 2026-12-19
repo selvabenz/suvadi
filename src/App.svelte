@@ -396,6 +396,7 @@
           {book}
           {meta}
           {books}
+          {translation}
           {target}
           {lang}
           textLang={manifest.lang}
