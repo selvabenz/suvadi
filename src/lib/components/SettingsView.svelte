@@ -237,6 +237,7 @@
     <h3 class="label"><Icon name="sparkle" size={15} /> {t(lang, 'setExplain')}</h3>
     <div class="card rows">
       <p class="row noicon block sub">{t(lang, 'aiHint')}</p>
+      <Switch checked={app.settings.wordsOriginalFirst} label={t(lang, 'wordsOriginalFirst')} sub={t(lang, 'wordsOriginalFirstHint')} onChange={(v) => app.update('wordsOriginalFirst', v)} />
       <label class="row noicon block field">
         <span class="fl">{t(lang, 'aiKey')}</span>
         <input type="password" autocomplete="off" spellcheck="false" placeholder="bts_…" value={app.settings.aiKey}

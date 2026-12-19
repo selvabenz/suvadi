@@ -113,24 +113,47 @@ test.describe('study page', () => {
   });
 
   test('an explanation in three parts shows as three cards', async ({ page }) => {
-    await page.route('https://ai.example.test/ask', (route) =>
-      route.fulfill({
+    let asked = '';
+    await page.route('https://ai.example.test/ask', (route) => {
+      asked = route.request().postDataJSON().message;
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ reply: '[ONE LINE]\nPaul serves God.\n\n[CONTEXT]\nThe letter opens here.\n\n[WORDS]\ndoulos: a servant' }),
-      }),
-    );
+        body: JSON.stringify({ reply: '[ONE LINE]\nPaul serves God.\n\n[CONTEXT]\nThe letter opens here.\n\n[WORDS]\nGod: theos (Greek), God\nservant: doulos (Greek), a slave' }),
+      });
+    });
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     await card(page, '1:1').locator('.actions .verse').click();
     const explain = page.locator('.page .explain');
     await expect(explain.locator('.sec.one')).toContainText('In one line');
     await expect(explain.locator('.sec.one p')).toHaveText('Paul serves God.');
     await expect(explain.locator('.sec.ctx p')).toHaveText('The letter opens here.');
-    await expect(explain.locator('.sec.wrd p')).toHaveText('doulos: a servant');
+    // the lines follow the order of the verse ("a servant of God"), whatever order they came in
+    await expect(explain.locator('.sec.wrd p')).toHaveText(/^servant: doulos \(Greek\), a slave\s+God: theos \(Greek\), God$/);
+    // the reader's word first, unless Settings says otherwise
+    expect(asked).toContain('begin the line with the word exactly as it stands in my verse');
     await expect(explain.locator('.reply')).toHaveCount(0);
     await explain.locator('.deeper').click();
     await expect(page.locator('.chat .msg').first()).toContainText('Context in the passage');
+  });
+
+  test('the Settings switch asks for the original word first', async ({ page }) => {
+    let asked = '';
+    await page.route('https://ai.example.test/ask', (route) => {
+      asked = route.request().postDataJSON().message;
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ reply: 'explained' }) });
+    });
+    await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
+    await page.locator('nav.bottom button[aria-label="Settings"]').click();
+    const row = page.locator('.sw-row', { hasText: 'Original word first in Word explanation' });
+    await expect(row.getByRole('switch')).not.toBeChecked();
+    await row.click();
+    await expect(row.getByRole('switch')).toBeChecked();
+    await page.locator('nav.bottom button[aria-label="Read"]').click();
+    await card(page, '1:1').locator('.actions .verse').click();
+    await expect(page.locator('.page .explain .reply')).toHaveText('explained');
+    expect(asked).toContain('begin the line with the Greek, Hebrew or Aramaic word;');
   });
 
   test('Explain on circled words asks about those words', async ({ page }) => {

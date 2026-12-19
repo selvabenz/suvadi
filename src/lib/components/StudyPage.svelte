@@ -11,7 +11,7 @@
   import { formatRef } from '../refs';
   import { overlaps, strongBase, versesOf } from '../study';
   import { t } from '../i18n';
-  import { explainPrompt, parseExplain } from '../ai';
+  import { explainPrompt, inVerseOrder, parseExplain } from '../ai';
   import { fitWords } from '../fit';
   import { copyText } from '../clipboard';
   import Tabs, { type Tab } from './Tabs.svelte';
@@ -37,6 +37,7 @@
     note,
     aiEnabled,
     helpsEnglish = false,
+    wordsOriginalFirst = false,
     onHelpsEnglish,
     onSaveNote,
     onShare,
@@ -59,6 +60,8 @@
     aiEnabled: boolean;
     /** Read the notes and key terms in English, though the Bible's language has them. */
     helpsEnglish?: boolean;
+    /** The word explanation leads with the Greek, Hebrew or Aramaic word instead of the reader's. */
+    wordsOriginalFirst?: boolean;
     onHelpsEnglish?: (on: boolean) => void;
     onSaveNote: (text: string) => void;
     onShare: (note: string) => void;
@@ -164,7 +167,7 @@
     chatBusy = false;
     const sel = focus;
     try {
-      const reply = await onAsk(explainPrompt(!!sel), sel);
+      const reply = await onAsk(explainPrompt(!!sel, wordsOriginalFirst), sel);
       if (id === asked) explainReply = reply;
     } catch (e) {
       if (id === asked) explainError = e instanceof Error ? e.message : String(e);
@@ -178,7 +181,11 @@
   });
 
   // The reply in its three parts (one line, context, words), or null when it came as plain text.
-  const explainParts = $derived(parseExplain(explainReply));
+  const explainParts = $derived.by(() => {
+    const p = parseExplain(explainReply);
+    // the words in the order of the reader's verse, unless the reader chose the original's
+    return p && !wordsOriginalFirst ? { ...p, words: inVerseOrder(p.words, verse.text) } : p;
+  });
 
   function openChat() {
     const p = explainParts;

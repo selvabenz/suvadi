@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ask, AiError, explainPrompt, inLanguage, languageName, parseExplain, type AiRequest } from '../ai';
+import { ask, AiError, explainPrompt, inLanguage, inVerseOrder, languageName, parseExplain, type AiRequest } from '../ai';
 
 const req: AiRequest = { message: 'What is grace?', verse: { ref: 'John 1:14', text: '…', translation: 'ULT' }, context: {} };
 
@@ -40,6 +40,42 @@ describe('parseExplain', () => {
       expect(p).toContain('[ONE LINE]');
       expect(p).toContain('[CONTEXT]');
       expect(p).toContain('[WORDS]');
+      expect(explainPrompt(sel, true)).toContain('[WORDS]');
+    }
+  });
+
+  it("asks for the reader's word first, in the order of the reader's verse", () => {
+    for (const sel of [true, false]) {
+      const p = explainPrompt(sel);
+      expect(p).toContain('in the order they come in the verse as I am reading it: find where each word stands in my verse and list them from the beginning of my verse to its end');
+      expect(p).toContain('begin the line with the word exactly as it stands in my verse');
+      expect(p).toContain('Never begin a line with the Greek, Hebrew or Aramaic word.');
+    }
+    expect(explainPrompt(true)).toContain('The words I am asking about, in the order');
+    expect(explainPrompt(false)).toContain('The one to three most important words in the verse, in the order');
+  });
+
+  it("puts the word explanation in the order of the reader's verse", () => {
+    const verse = 'தேவன், தம்முடைய ஒரேபேறான மகனை விசுவாசிக்கிறவன் எவனோ அவன் கெட்டுப் போகாமல் அழியா வாழ்வைப் பெறும்படிக்கு, அவரைக் கொடுத்து, இவ்வளவாய் உலகத்தில் அன்பு செலுத்தினார்.';
+    const a = 'அன்பு செலுத்தினார் — கிரேக்கம்: ἠγάπησεν; அன்பு.';
+    const b = 'ஒரேபேறான மகன் — கிரேக்கம்: μονογενῆ; ஒரே மகன்.';   // the verse has "மகனை"
+    const c = 'அழியா வாழ்வு — கிரேக்கம்: ζωὴν αἰώνιον; நித்திய வாழ்வு.';
+    expect(inVerseOrder([a, b, c].join('\n\n'), verse)).toBe([b, c, a].join('\n\n'));
+    // list marks and bold do not hide the word
+    expect(inVerseOrder('- **created**: bara\n- **In the beginning**: bereshit', 'In the beginning God created the heavens')).toBe('- **In the beginning**: bereshit\n- **created**: bara');
+    // already in order, a single line, or a line that does not begin with a word of the verse: unchanged
+    expect(inVerseOrder('God: elohim\ncreated: bara', 'In the beginning God created')).toBe('God: elohim\ncreated: bara');
+    expect(inVerseOrder('created: bara', 'In the beginning God created')).toBe('created: bara');
+    const odd = 'created: bara\nNote that this is prose.\nGod: elohim';
+    expect(inVerseOrder(odd, 'In the beginning God created')).toBe(odd);
+  });
+
+  it('asks for the original word first when the reader chose that', () => {
+    for (const sel of [true, false]) {
+      const p = explainPrompt(sel, true);
+      expect(p).toContain('in the order they come in the Greek, Hebrew or Aramaic text');
+      expect(p).toContain('begin the line with the Greek, Hebrew or Aramaic word;');
+      expect(p).not.toContain('Never begin a line');
     }
   });
 });

@@ -44,8 +44,16 @@ export interface ExplainParts {
  * The question Explain asks by itself: three short parts, each under a marker
  * that parseExplain finds again. The markers stay in English whatever language
  * the answer is in.
+ *
+ * The word explanation follows the reader's Bible: its words in its order, each
+ * line beginning with the word as the verse has it, then the Greek, Hebrew or
+ * Aramaic behind it. With originalFirst (a setting) it is the other way round.
  */
-export function explainPrompt(hasSelection: boolean): string {
+export function explainPrompt(hasSelection: boolean, originalFirst = false): string {
+  const which = hasSelection ? 'The words I am asking about' : 'The one to three most important words in the verse';
+  const words = originalFirst
+    ? `${which}, in the order they come in the Greek, Hebrew or Aramaic text. Put each word on a line of its own and begin the line with the Greek, Hebrew or Aramaic word; after it give how it is read, the word that stands for it in my verse, and what it means here.`
+    : `${which}, in the order they come in the verse as I am reading it: find where each word stands in my verse and list them from the beginning of my verse to its end, not in the order of the Greek, Hebrew or Aramaic. Put each word on a line of its own and begin the line with the word exactly as it stands in my verse; after it give the Greek, Hebrew or Aramaic word behind it, how that is read, and what it means here. Never begin a line with the Greek, Hebrew or Aramaic word.`;
   const what = hasSelection ? 'the words I am asking about, as they are used in this verse,' : 'this verse';
   return [
     `Explain ${what} for an ordinary reader, in three short parts.`,
@@ -55,9 +63,7 @@ export function explainPrompt(hasSelection: boolean): string {
     '[CONTEXT]',
     `Two or three sentences on how ${hasSelection ? 'these words fit' : 'the verse fits'} the passage around ${hasSelection ? 'them' : 'it'}.`,
     '[WORDS]',
-    hasSelection
-      ? 'The original-language word or words behind them: each word, how it is read, and what it means here.'
-      : 'The one to three most important original-language words in the verse: each word, how it is read, and what it means here.',
+    words,
     'No introduction, no closing remarks, and nothing outside the three parts.',
   ].join('\n');
 }
@@ -74,6 +80,42 @@ export function parseExplain(reply: string): ExplainParts | null {
     if (text && !out[key]) out[key] = text;
   });
   return out.one && (out.context || out.words) ? out : null;
+}
+
+const letters = (s: string) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+
+/** Where a line's leading word stands in the verse, or -1. Tries the whole lead, then its first word, then that word a little shorter (an ending may differ). */
+function placeInVerse(line: string, verse: string): number {
+  const lead = letters(line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').split(/\s[—–-]\s|[—–:(]/)[0]);
+  if (!lead) return -1;
+  const first = lead.split(' ')[0];
+  const tries = [lead, first];
+  for (let cut = 1; cut <= 3 && first.length - cut >= 4; cut++) tries.push(first.slice(0, -cut));
+  for (const x of tries) {
+    const at = verse.indexOf(x);
+    if (at >= 0) return at;
+  }
+  return -1;
+}
+
+/**
+ * The word explanation with its lines in the order of the reader's verse. Each
+ * line begins with a word of the verse (explainPrompt asks for that), so the
+ * lines are sorted by where that word stands. The service is asked for this
+ * order too, but does not always keep it. Left as it is when any line does not
+ * begin with a word of the verse.
+ */
+export function inVerseOrder(words: string, verseText: string): string {
+  const lines = words.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return words;
+  const verse = letters(verseText);
+  const at = lines.map((l) => placeInVerse(l, verse));
+  if (at.some((n) => n < 0)) return words;
+  return lines
+    .map((line, i) => ({ line, i }))
+    .sort((a, b) => at[a.i] - at[b.i] || a.i - b.i)
+    .map((x) => x.line)
+    .join(/\n\s*\n/.test(words) ? '\n\n' : '\n');
 }
 
 export class AiError extends Error {

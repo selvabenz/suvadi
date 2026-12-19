@@ -193,6 +193,8 @@ const STRINGS = {
   aiSection: { ta: 'விளக்கம் (AI)', en: 'Explain (AI)' },
   aiEndpoint: { ta: 'AI சேவை URL', en: 'AI service URL' },
   aiKey: { ta: 'உங்கள் BT Servant API சாவி (விரும்பினால்)', en: 'Your BT Servant API key (optional)' },
+  wordsOriginalFirst: { ta: 'சொல் விளக்கத்தில் மூலமொழிச் சொல் முதலில்', en: 'Original word first in Word explanation' },
+  wordsOriginalFirstHint: { ta: 'அணைத்திருந்தால்: உங்கள் வேதாகமத்தின் சொல் முதலில், பின்பு கிரேக்க, எபிரெய அல்லது அராமிய சொல்.', en: 'Off: the word from your Bible comes first, then the Greek, Hebrew or Aramaic.' },
   aiKeyHint: { ta: 'காலியாக விட்டால் சுவடியின் பொதுச் சேவை பயன்படும். இங்கே இடும் சாவி இந்தச் சாதனத்தில் மட்டும் சேமிக்கப்படும்; உங்கள் கேள்விகளுக்கு அதுவே பயன்படும்.', en: "Leave empty to use Suvadi's shared service. A key you enter is stored on this device only and is used for your questions instead." },
   aiKeyRejected: { ta: 'API சாவி ஏற்கப்படவில்லை; அமைப்புகளில் சரிபார்க்கவும்', en: 'The API key was not accepted; check it in Settings' },
   aiHint: { ta: 'நீங்கள் கேட்கும் கேள்விகளுக்கு unfoldingWord-இன் BT Servant பதில் அளிக்கிறது; உங்கள் கேள்வி, வசனம், அதன் மூலமொழிச் சொற்கள் மட்டுமே அனுப்பப்படும். வேறு AI சேவையைப் பயன்படுத்த அதன் URL-ஐ இங்கே இடவும்.', en: "Questions you ask are answered by unfoldingWord's BT Servant; only your question, the verse and its original words are sent. To use another AI service, enter its URL here." },

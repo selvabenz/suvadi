@@ -543,6 +543,7 @@
         note={app.notes[refKey(study.r)]?.text ?? ''}
         aiEnabled={!!aiEndpoint}
         helpsEnglish={app.settings.helpsEnglish}
+        wordsOriginalFirst={app.settings.wordsOriginalFirst}
         onHelpsEnglish={(on) => app.update('helpsEnglish', on)}
         onSaveNote={(text) => study && app.setNote(study.r, text)}
         onShare={(n) => study && share(study.r, study.v, n)}
