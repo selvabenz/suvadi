@@ -76,6 +76,32 @@ plain text; book and chapter introductions split into `intro.json`; the
 note's Hebrew/Greek quote resolved to the English words of the ULT it is
 aligned to. They carry the same licence; the attribution is shown in Settings.
 
+## Translation Notes, Words and Academy in other languages
+
+So that the helps can be read in the language of the Bible that is open, these
+translations of the unfoldingWord resources above are included, each licensed
+CC BY-SA 4.0 and taken from https://git.door43.org:
+
+- Hindi, by BCS (Bridge Connectivity Solutions), organisation
+  `translationCore-Create-BCS`, branch master: Translation Words `hi_tw`
+  (commit `5fa7b590a2e5f99ac6a84de96ee081e751e70b95`), Translation Academy
+  `hi_ta` (commit `63a00a283591a7f0e7b2bad52755331207f3d645`) and Translation
+  Notes `hi_tn` (commit `2ea9c8e4aa870f9adf1f4f836a9ff9f99e9d6124`; the New
+  Testament and seven Old Testament books);
+- Tamil, Malayalam and Punjabi Translation Words, by the Door43 World Missions
+  Community, organisation `Door43-Catalog`: `ta_tw` v8.1, `ml_tw` v8.2 and
+  `pa_tw` v8.1.
+
+Derived files: `public/data/helps/<language>/`, built by
+`tools/build_helps_lang.py`; `public/data/helps/index.json` records each
+source and the SHA-256 of its download. Changes made: Markdown and TSV
+converted to JSON; links rewritten to in-app links or plain text; the Bible
+reference lists, Strong's numbers and "Examples from the Bible stories" of
+each Translation Words article replaced by those of the English article it
+translates; only articles that exist in the English set are kept. Where a
+language has no translation, the English file is shown. They carry the same
+licence; the attribution is shown in Settings.
+
 ## Cross-references: OpenBible.info
 
 `cross_references.txt`, header `#www.openbible.info CC-BY 2026-10-19`.

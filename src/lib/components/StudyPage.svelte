@@ -341,7 +341,7 @@
     {:else if active === 'words'}
       <WordsTab {words} failed={wordsFailed} {isOT} {lang} twByStrong={notesOn ? strongToTw : null} {twTitle} onOpenTw={(slug) => openArticle('tw', slug)} {onToast} />
     {:else if active === 'helps'}
-      <HelpsTab {r} {verse} {lang} {isOT} aligned={hasAlignment} focus={explaining ? focus : null} {twIndex} {taIndex} onOpen={openArticle} {onToast} />
+      <HelpsTab {r} {verse} {lang} helpsLang={manifest.lang} {isOT} aligned={hasAlignment} focus={explaining ? focus : null} {twIndex} {taIndex} onOpen={openArticle} {onToast} />
     {/if}
   </div>
 </div>

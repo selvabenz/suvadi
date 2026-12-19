@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Book, Manifest, Ref, Selection, StudySection, TranslationInfo, Verse } from './lib/types';
-  import { DEFAULT_TRANSLATION, getVerse, loadBook, loadBookIndex, loadManifest, loadNotes, loadTranslations, loadWords } from './lib/data';
+  import { DEFAULT_TRANSLATION, getVerse, loadBook, loadBookIndex, loadManifest, loadNotes, loadTranslations, loadWords, setHelpsLang } from './lib/data';
   import { versesOf } from './lib/study';
   import type { BookIndex } from './lib/booknames';
   import { formatRef, nextChapter, prevChapter, refKey } from './lib/refs';
@@ -37,6 +37,8 @@
 
   let translations = $state<TranslationInfo[]>([]);
   let manifest = $state<Manifest | null>(null);
+  // Notes and key terms come in the language of the open Bible, where they exist (else English).
+  $effect.pre(() => setHelpsLang(manifest?.lang ?? 'en'));
   let loadError = $state(false);
   let view = $state<View>('read');
   let book = $state<Book | null>(null);

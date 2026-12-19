@@ -68,7 +68,7 @@ export default defineConfig(({ command, mode }) => {
           runtimeCaching: [
             {
               // shared study data and the ULT word alignment: cached the first time each file is read
-              urlPattern: ({ url }) => /\/data\/(?:xrefs|words|tn|twl|tw|ta)\/|\/data\/[^/]+\/align\//.test(url.pathname),
+              urlPattern: ({ url }) => /\/data\/(?:xrefs|words|tn|twl|tw|ta|helps)\/|\/data\/[^/]+\/align\//.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'study-data',

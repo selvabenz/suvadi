@@ -15,6 +15,7 @@ import { parseTypedRef } from './refs';
 //   twl/<CODE>/<ch>.json     Translation Words links per verse (shared)
 //   tw/<slug>.json, tw/index.json   Translation Words articles (shared)
 //   ta/<id>.json, ta/index.json     Translation Academy articles the notes cite (shared)
+//   helps/<lang>/tn|tw|ta/...       the same helps translated (tools/build_helps_lang.py); helps/index.json lists them
 //
 // Every loader takes the translation id explicitly, so the UI can show two
 // translations side by side later without touching this file.
@@ -110,33 +111,97 @@ export function loadAlign(translation: string, code: string, ch: number): Promis
 
 const orEmpty = <T,>(p: Promise<T>, empty: T): Promise<T> => p.catch((e) => (isMissing(e) ? empty : Promise.reject(e)));
 
-/** Translation Notes for a chapter (keyed by verse; "0" holds notes on a Psalm title). No file = no notes. */
+// Study helps in the language of the Bible being read (tools/build_helps_lang.py).
+// The shared tn/ tw/ ta/ files are English; helps/<lang>/ holds the same files
+// translated, for the languages and books that have them. Whatever a language
+// lacks comes from the English files, so nothing goes missing.
+
+/** What each language has: translated key terms and Academy articles (counts), and the books with notes. */
+type HelpsIndex = Record<string, { tw?: number; ta?: number; tn?: string[] }>;
+let helpsIndex: Promise<HelpsIndex> | null = null;
+function loadHelpsIndex(): Promise<HelpsIndex> {
+  if (!helpsIndex) {
+    helpsIndex = getJson<HelpsIndex>('helps/index.json').catch((e) => {
+      if (isMissing(e)) return {};
+      helpsIndex = null;
+      throw e;
+    });
+  }
+  return helpsIndex;
+}
+
+let helpsLang = 'en';
+/** The language of the open Bible ("ta", "hi", ...): notes and key terms follow it. */
+export function setHelpsLang(lang: string): void {
+  helpsLang = lang || 'en';
+}
+const helpsFor = (lang: string): Promise<HelpsIndex[string]> => (lang === 'en' ? Promise.resolve({}) : loadHelpsIndex().then((x) => x[lang] ?? {}));
+
+/**
+ * Translation Notes for a chapter (keyed by verse; "0" holds notes on a Psalm
+ * title). No file = no notes. In another language, a verse with translated
+ * notes shows those and every other verse keeps its English ones.
+ */
 export function loadNotes(code: string, ch: number): Promise<Record<string, TnNote[]>> {
-  return orEmpty(cached(notesCache, `${code}/${ch}`, `tn/${code}/${ch}.json`), {});
+  const lang = helpsLang;
+  const en = orEmpty(cached(notesCache, `${code}/${ch}`, `tn/${code}/${ch}.json`), {});
+  return helpsFor(lang).then((h) => {
+    if (!h.tn?.includes(code)) return en;
+    const local = orEmpty(cached(notesCache, `${lang}:${code}/${ch}`, `helps/${lang}/tn/${code}/${ch}.json`), {});
+    return Promise.all([en, local]).then(([a, b]) => {
+      const out = { ...a };
+      for (const [v, list] of Object.entries(b)) if (list.length) out[v] = list;
+      return out;
+    });
+  });
 }
 
 export function loadNotesIntro(code: string): Promise<Record<string, string>> {
-  return orEmpty(cached(introCache, code, `tn/${code}/intro.json`), {});
+  const lang = helpsLang;
+  const en = orEmpty(cached(introCache, code, `tn/${code}/intro.json`), {});
+  return helpsFor(lang).then((h) => {
+    if (!h.tn?.includes(code)) return en;
+    const local = orEmpty(cached(introCache, `${lang}:${code}`, `helps/${lang}/tn/${code}/intro.json`), {});
+    return Promise.all([en, local]).then(([a, b]) => ({ ...a, ...b }));
+  });
 }
 
 export function loadTwl(code: string, ch: number): Promise<Record<string, TwlRow[]>> {
   return orEmpty(cached(twlCache, `${code}/${ch}`, `twl/${code}/${ch}.json`), {});
 }
 
-export function loadTw(slug: string): Promise<TwArticle> {
-  return cached(twCache, slug, `tw/${slug}.json`);
-}
-
-export function loadTa(id: string): Promise<TaArticle> {
-  return cached(taCache, id, `ta/${id}.json`);
-}
-
+/** Titles of the key terms, in the Bible's language where the article is translated. */
 export function loadTwIndex(): Promise<TwIndex> {
-  return cached(indexCache, 'tw', 'tw/index.json') as Promise<TwIndex>;
+  const lang = helpsLang;
+  return helpsFor(lang).then((h) =>
+    h.tw
+      ? (cached(indexCache, `${lang}:tw`, `helps/${lang}/tw/index.json`) as Promise<TwIndex>)
+      : (cached(indexCache, 'tw', 'tw/index.json') as Promise<TwIndex>),
+  );
 }
 
 export function loadTaIndex(): Promise<TaIndex> {
-  return cached(indexCache, 'ta', 'ta/index.json') as Promise<TaIndex>;
+  const lang = helpsLang;
+  return helpsFor(lang).then((h) =>
+    h.ta
+      ? (cached(indexCache, `${lang}:ta`, `helps/${lang}/ta/index.json`) as Promise<TaIndex>)
+      : (cached(indexCache, 'ta', 'ta/index.json') as Promise<TaIndex>),
+  );
+}
+
+/** A key-term article: the translated one when the index marks it, else the English one. */
+export function loadTw(slug: string): Promise<TwArticle> {
+  const lang = helpsLang;
+  return loadTwIndex().then((idx) =>
+    idx[slug]?.[3] ? cached(twCache, `${lang}:${slug}`, `helps/${lang}/tw/${slug}.json`) : cached(twCache, slug, `tw/${slug}.json`),
+  );
+}
+
+export function loadTa(id: string): Promise<TaArticle> {
+  const lang = helpsLang;
+  return loadTaIndex().then((idx) =>
+    idx[id]?.[2] ? cached(taCache, `${lang}:${id}`, `helps/${lang}/ta/${id}.json`) : cached(taCache, id, `ta/${id}.json`),
+  );
 }
 
 /**

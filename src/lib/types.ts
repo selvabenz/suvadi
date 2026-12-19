@@ -168,7 +168,7 @@ export interface TwArticle {
   strongs: string[];
 }
 /** slug -> [title, category, strongs] */
-export type TwIndex = Record<string, [string, string, string[]]>;
+export type TwIndex = Record<string, [string, string, string[], 1?]>;
 export interface TaArticle {
   id: string;
   title: string;
@@ -176,7 +176,7 @@ export interface TaArticle {
   body: string;
 }
 /** id -> [title, subtitle] */
-export type TaIndex = Record<string, [string, string]>;
+export type TaIndex = Record<string, [string, string, 1?]>;
 
 /** One message in the Dig deeper chat: the reader's (me) or the AI's. */
 export interface ChatMsg {

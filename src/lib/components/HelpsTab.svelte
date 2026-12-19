@@ -13,6 +13,7 @@
     r,
     verse,
     lang,
+    helpsLang = 'en',
     isOT,
     aligned,
     focus = null,
@@ -24,6 +25,8 @@
     r: Ref;
     verse: Verse;
     lang: Lang;
+    /** The language the notes are in where they are translated (the Bible's); the rest are English. */
+    helpsLang?: string;
     isOT: boolean;
     /** verse.text is the ULT, so note spans point into it */
     aligned: boolean;
@@ -125,7 +128,7 @@
     {#if !ordered.first.length && !ordered.rest.length}
       <p class="muted small">—</p>
     {:else}
-      <ul class="notes" lang="en">
+      <ul class="notes" lang={helpsLang}>
         {#each ordered.first as n}{@render note(n)}{/each}
       </ul>
       {#if ordered.rest.length}
@@ -133,7 +136,7 @@
           {showOthers ? '▾' : '▸'} {t(lang, 'otherNotes')} ({ordered.rest.length})
         </button>
         {#if showOthers}
-          <ul class="notes" lang="en">
+          <ul class="notes" lang={helpsLang}>
             {#each ordered.rest as n}{@render note(n)}{/each}
           </ul>
         {/if}
