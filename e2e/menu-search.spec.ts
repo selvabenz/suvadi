@@ -11,6 +11,7 @@ test.describe('Bible menu, search and settings', () => {
     const items = page.locator('[role=dialog] [role=radio] .nm');
     await expect(items).toHaveCount(6);
     await expect(items.nth(1)).toContainText('हिन्दी');
+    await expect(page.locator('[role=dialog] [role=radio]').first().locator('.sm')).toContainText('2026 பதிப்பு');
     await page.locator('[role=dialog] [role=radio]').nth(1).click();
     await expect(page.locator('.pill.tr')).toHaveText(/^हिन्दी/);
     await expect(card(page, '3:16').locator('.text')).toHaveAttribute('lang', 'hi');

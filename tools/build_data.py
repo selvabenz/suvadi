@@ -350,9 +350,17 @@ def parse_tamil_targets(raw: str, book_code: str, abbr_map: dict[str, str]) -> l
 _SENTINELS_RE = re.compile("[" + SUP_OPEN + SUP_CLOSE + WORD_OPEN + WORD_CLOSE + "]")
 
 
+_XT_RE = re.compile(r"\\xt\s?(.*?)\\xt\*", re.S)
+
+
 def plain(raw: str) -> str:
-    """Text of a header/heading line: character styles and pre-pass sentinels removed."""
-    return clean_spaces(_SENTINELS_RE.sub("", _STRIP_RE.sub(lambda mm: mm.group(1), raw)))
+    """Text of a header/heading/intro line: character styles, closed \\xt references
+    (kept as their text) and pre-pass sentinels removed. Any other marker is an error."""
+    text = _XT_RE.sub(lambda mm: mm.group(1), _STRIP_RE.sub(lambda mm: mm.group(1), raw))
+    leftover = _ANY_MARKER_RE.findall(text)
+    if leftover:
+        raise UsfmError(f"unhandled marker(s) {sorted(set(leftover))} in: {raw[:120]!r}")
+    return clean_spaces(_SENTINELS_RE.sub("", text))
 
 
 # ---------------------------------------------------------------------------
@@ -875,6 +883,8 @@ def translation_info(args, verse_count: int) -> dict:
         info["licence"] = {"name": args.licence}
         if args.licence_url:
             info["licence"]["url"] = args.licence_url
+    if args.edition:
+        info["edition"] = args.edition
     return info
 
 
@@ -885,7 +895,11 @@ def update_translations(out: Path, info: dict) -> list:
     if path.exists():
         with path.open(encoding="utf-8") as fh:
             entries = json.load(fh)
-    entries = [e for e in entries if e.get("id") != info["id"]] + [info]
+    ids = [e.get("id") for e in entries]
+    if info["id"] in ids:
+        entries[ids.index(info["id"])] = info
+    else:
+        entries.append(info)
     dump(path, entries)
     return entries
 
@@ -955,6 +969,7 @@ def main(argv=None) -> int:
     tr.add_argument("--attribution", default="", help="attribution sentence the licence asks for")
     tr.add_argument("--changes", default="", help="what was changed from the source (CC BY-SA)")
     tr.add_argument("--release", default="", help="source release, e.g. v91")
+    tr.add_argument("--edition", default="", help="edition shown beside the name, e.g. 2026")
 
     uw = ap.add_argument_group("unfoldingWord helps (shared; need the aligned ULT in the same run)")
     uw.add_argument("--tn", type=Path, default=None, help="en_tn folder (tn_<BOOK>.tsv)")
@@ -1054,6 +1069,9 @@ def main(argv=None) -> int:
         print(f"  unresolved cross-reference book abbreviations: {dict(unresolved.most_common(20))}", file=sys.stderr)
 
     info = translation_info(args, total_verses)
+    # Shared study files not rebuilt in this run stay in place: keep their provenance.
+    prev_path = tdir / "manifest.json"
+    prev_source = json.loads(prev_path.read_text(encoding="utf-8")).get("source", {}) if prev_path.exists() else {}
     manifest = {
         "version": 2,
         **info,
@@ -1091,6 +1109,8 @@ def main(argv=None) -> int:
         }
     else:
         print("  (no --xrefs given: skipping OpenBible cross-references)", file=sys.stderr)
+        if "openbible" in prev_source and any((out / "xrefs").glob("*.json")):
+            manifest["source"]["openbible"] = prev_source["openbible"]
 
     # STEP Bible words (shared between translations)
     if args.step and args.step.exists():
@@ -1110,6 +1130,8 @@ def main(argv=None) -> int:
         }
     else:
         print("  (no --step given: skipping STEP Bible words)", file=sys.stderr)
+        if "step" in prev_source and (out / "words").exists():
+            manifest["source"]["step"] = prev_source["step"]
 
     # unfoldingWord Translation Words / Academy / Words Links / Notes (shared)
     if args.tw or args.tn or args.twl:

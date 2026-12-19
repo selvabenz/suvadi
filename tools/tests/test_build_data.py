@@ -50,6 +50,11 @@ class ParseBookTests(unittest.TestCase):
         self.assertEqual(self.book["names"]["toc2"], "லூக்கா")
         self.assertEqual(self.book["intro"][1]["text"], "லூக்கா மருத்துவர் ஆவார்.")
 
+    def test_intro_keeps_cross_reference_text_without_markers(self):
+        self.assertEqual(b.plain(r"பெயர் ரூத் (\xt ரூத் 1:22\xt*)."), "பெயர் ரூத் (ரூத் 1:22).")
+        with self.assertRaises(b.UsfmError):
+            b.plain(r"உரை \zz குறி")
+
     def test_heading_and_parallel_attach_to_next_verse(self):
         v1 = self.book["chapters"][0]["verses"][0]
         self.assertEqual(v1["heading"], "யோவான் ஸ்நானனின் பிறப்பு")
