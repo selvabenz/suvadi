@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ask, AiError, inLanguage, languageName, type AiRequest } from '../ai';
+import { ask, AiError, explainPrompt, inLanguage, languageName, parseExplain, type AiRequest } from '../ai';
 
 const req: AiRequest = { message: 'What is grace?', verse: { ref: 'John 1:14', text: '…', translation: 'ULT' }, context: {} };
 
@@ -16,6 +16,31 @@ describe('inLanguage', () => {
 
   it('leaves the question alone when the language is unknown', () => {
     expect(inLanguage('Why?', '')).toBe('Why?');
+  });
+});
+
+describe('parseExplain', () => {
+  it('splits a reply into its three parts', () => {
+    const reply = '[ONE LINE]\nGod loves.\n\n[CONTEXT]\nJesus speaks with Nicodemus.\nAt night.\n[WORDS]\nagapao: to love';
+    expect(parseExplain(reply)).toEqual({ one: 'God loves.', context: 'Jesus speaks with Nicodemus.\nAt night.', words: 'agapao: to love' });
+  });
+
+  it('accepts markers with text on the same line, a colon, or other letter case', () => {
+    expect(parseExplain('[One line]: A.\n[Context] B.\n[Word] C.')).toEqual({ one: 'A.', context: 'B.', words: 'C.' });
+  });
+
+  it('gives null for a reply that does not follow the format', () => {
+    expect(parseExplain('Just a plain answer.')).toBeNull();
+    expect(parseExplain('[ONE LINE]\nOnly this.')).toBeNull();
+  });
+
+  it('asks for the markers it reads', () => {
+    for (const sel of [true, false]) {
+      const p = explainPrompt(sel);
+      expect(p).toContain('[ONE LINE]');
+      expect(p).toContain('[CONTEXT]');
+      expect(p).toContain('[WORDS]');
+    }
   });
 });
 

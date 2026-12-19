@@ -202,3 +202,150 @@ export function twoFingerTap(node: HTMLElement, handlers: TwoFingerHandlers) {
     },
   };
 }
+
+export const DRAW_HOLD_MS = 350;      // press this long, without moving, and draw mode starts
+export const DRAW_MIN_MOVE_PX = 10;   // a held finger that moves less than this drew nothing
+
+export interface DrawHandlers {
+  /** Asked at each press: false leaves this press to the other gestures. */
+  enabled?: () => boolean;
+  /** Draw mode has started (the hold was long enough, or a pen touched down). */
+  onArm?: () => void;
+  /** The stroke so far in client coordinates, at most once per animation frame. */
+  onDraw: (points: { x: number; y: number }[]) => void;
+  /** The finger lifted after drawing. */
+  onEnd: (points: { x: number; y: number }[]) => void;
+  /** The stroke was abandoned: a second finger, a rotation, or the browser took the touch. */
+  onCancel: () => void;
+  /** Held and lifted without drawing: an ordinary long press. */
+  onHold?: () => void;
+}
+
+/**
+ * Svelte action: press and hold, then draw without lifting. A quick drag is
+ * left alone, so the feed still scrolls and swipes; once draw mode has started
+ * the page no longer scrolls and the lift does not count as a swipe. A pen
+ * draws at once, with no hold.
+ */
+export function draw(node: HTMLElement, handlers: DrawHandlers) {
+  let id = -1;
+  let start = { x: 0, y: 0, t: 0 };
+  let armed = false;
+  let drawing = false;
+  let points: { x: number; y: number }[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let raf = 0;
+
+  const reset = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (armed && id !== -1) {
+      try {
+        node.releasePointerCapture(id);
+      } catch { /* already released */ }
+    }
+    id = -1;
+    armed = false;
+    drawing = false;
+    points = [];
+  };
+  const cancel = () => {
+    const was = armed;
+    reset();
+    if (was) handlers.onCancel();
+  };
+  const arm = () => {
+    timer = undefined;
+    if (id === -1) return;
+    armed = true;
+    points = [{ x: start.x, y: start.y }];
+    try {
+      node.setPointerCapture(id);
+    } catch { /* the pointer is already gone */ }
+    handlers.onArm?.();
+  };
+
+  const onDown = (e: PointerEvent) => {
+    if (!e.isPrimary) {
+      cancel(); // a second finger: a pinch, not a drawing
+      return;
+    }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button, a, input, textarea, [role="button"]')) return;
+    if (handlers.enabled && !handlers.enabled()) return;
+    reset();
+    id = e.pointerId;
+    start = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (e.pointerType === 'pen') arm();
+    else timer = setTimeout(arm, DRAW_HOLD_MS);
+  };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    if (!armed) {
+      // moved before the hold was up: a scroll or a swipe, not ours
+      if (Math.abs(e.clientX - start.x) > TAP_SLOP_PX || Math.abs(e.clientY - start.y) > TAP_SLOP_PX) reset();
+      return;
+    }
+    points.push({ x: e.clientX, y: e.clientY });
+    if (!drawing && Math.hypot(e.clientX - start.x, e.clientY - start.y) >= DRAW_MIN_MOVE_PX) drawing = true;
+    if (drawing && !raf) {
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (drawing) handlers.onDraw(points);
+      });
+    }
+  };
+  const onUp = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    const wasArmed = armed;
+    const wasDrawing = drawing;
+    const pts = points;
+    const held = e.timeStamp - start.t >= DRAW_HOLD_MS;
+    reset();
+    if (!wasArmed) return;
+    if (wasDrawing) {
+      e.stopPropagation(); // the lift ends a drawing; it is not a swipe to the next chapter
+      handlers.onEnd(pts);
+    } else {
+      handlers.onCancel();
+      if (held) handlers.onHold?.();
+    }
+  };
+  // While drawing, the page must not scroll under the finger.
+  const onTouchMove = (e: TouchEvent) => {
+    if (e.touches.length > 1) {
+      cancel();
+      return;
+    }
+    if (armed && e.cancelable) e.preventDefault();
+  };
+  // The reader has its own long press; keep the browser's menu and text callout away.
+  const onContext = (e: Event) => e.preventDefault();
+
+  node.addEventListener('pointerdown', onDown);
+  node.addEventListener('pointermove', onMove);
+  node.addEventListener('pointerup', onUp);
+  node.addEventListener('pointercancel', cancel);
+  node.addEventListener('touchmove', onTouchMove, { passive: false });
+  node.addEventListener('contextmenu', onContext);
+  window.addEventListener('resize', cancel);
+  window.addEventListener('orientationchange', cancel);
+  return {
+    update(h: DrawHandlers) {
+      handlers = h;
+    },
+    destroy() {
+      reset();
+      node.removeEventListener('pointerdown', onDown);
+      node.removeEventListener('pointermove', onMove);
+      node.removeEventListener('pointerup', onUp);
+      node.removeEventListener('pointercancel', cancel);
+      node.removeEventListener('touchmove', onTouchMove);
+      node.removeEventListener('contextmenu', onContext);
+      window.removeEventListener('resize', cancel);
+      window.removeEventListener('orientationchange', cancel);
+    },
+  };
+}

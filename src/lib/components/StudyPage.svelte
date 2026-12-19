@@ -11,6 +11,7 @@
   import { formatRef } from '../refs';
   import { overlaps, strongBase, versesOf } from '../study';
   import { t } from '../i18n';
+  import { explainPrompt, parseExplain } from '../ai';
   import { fitWords } from '../fit';
   import { copyText } from '../clipboard';
   import Tabs, { type Tab } from './Tabs.svelte';
@@ -152,7 +153,7 @@
     chatBusy = false;
     const sel = focus;
     try {
-      const reply = await onAsk(t(lang, sel ? 'autoExplainSel' : 'autoExplainVerse'), sel);
+      const reply = await onAsk(explainPrompt(!!sel), sel);
       if (id === asked) explainReply = reply;
     } catch (e) {
       if (id === asked) explainError = e instanceof Error ? e.message : String(e);
@@ -165,8 +166,18 @@
     if (explaining && aiEnabled) untrack(autoExplain);
   });
 
+  // The reply in its three parts (one line, context, words), or null when it came as plain text.
+  const explainParts = $derived(parseExplain(explainReply));
+
   function openChat() {
-    if (!chat.length) chat = [{ me: false, text: explainReply }];
+    const p = explainParts;
+    const text = p
+      ? [[t(lang, 'secOneLine'), p.one], [t(lang, 'secContext'), p.context], [t(lang, 'secWords'), p.words]]
+          .filter(([, body]) => body)
+          .map(([label, body]) => `${label}\n${body}`)
+          .join('\n\n')
+      : explainReply;
+    if (!chat.length) chat = [{ me: false, text }];
     chatOpen = true;
   }
 
@@ -278,7 +289,7 @@
       <Icon name="chevron-left" size={18} /><span>{t(lang, 'back')}</span>
     </button>
     <div class="ptitle">
-      <span class="pt"><Icon name={explaining ? 'sparkle' : 'bulb'} size={18} /> {explaining ? t(lang, 'explain') : t(lang, 'study')}</span>
+      <span class="pt"><Icon name={explaining ? (focus ? 'word' : 'sparkle') : 'bulb'} size={18} /> {explaining ? t(lang, focus ? 'explainWord' : 'explainVerseShort') : t(lang, 'study')}</span>
       <h1>{title}</h1>
     </div>
   </header>
@@ -300,6 +311,7 @@
       {aiEnabled}
       busy={explainBusy}
       reply={explainReply}
+      parts={explainParts}
       error={explainError}
       onRetry={autoExplain}
       onDeeper={openChat}

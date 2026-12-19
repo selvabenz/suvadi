@@ -32,6 +32,49 @@ export function inLanguage(message: string, code: string): string {
   return name ? `${message}\n\n(Please answer in ${name}.)` : message;
 }
 
+/** The three parts of an explanation, as the explain panel shows them. */
+export interface ExplainParts {
+  one: string;
+  context: string;
+  words: string;
+}
+
+/**
+ * The question Explain asks by itself: three short parts, each under a marker
+ * that parseExplain finds again. The markers stay in English whatever language
+ * the answer is in.
+ */
+export function explainPrompt(hasSelection: boolean): string {
+  const what = hasSelection ? 'the words I am asking about, as they are used in this verse,' : 'this verse';
+  return [
+    `Explain ${what} for an ordinary reader, in three short parts.`,
+    'Begin each part with its marker on a line of its own. Write the markers exactly as they are here, in English, and never translate them:',
+    '[ONE LINE]',
+    `One sentence that says what ${hasSelection ? 'these words mean' : 'the verse means'}.`,
+    '[CONTEXT]',
+    `Two or three sentences on how ${hasSelection ? 'these words fit' : 'the verse fits'} the passage around ${hasSelection ? 'them' : 'it'}.`,
+    '[WORDS]',
+    hasSelection
+      ? 'The original-language word or words behind them: each word, how it is read, and what it means here.'
+      : 'The one to three most important original-language words in the verse: each word, how it is read, and what it means here.',
+    'No introduction, no closing remarks, and nothing outside the three parts.',
+  ].join('\n');
+}
+
+/** Split a reply written to explainPrompt into its parts; null when it does not follow the format. */
+export function parseExplain(reply: string): ExplainParts | null {
+  const re = /\[\s*(ONE[ _-]?LINE|CONTEXT|WORDS?)\s*\]\s*:?/gi;
+  const marks = [...reply.matchAll(re)];
+  const out: ExplainParts = { one: '', context: '', words: '' };
+  marks.forEach((m, i) => {
+    const name = m[1].toUpperCase();
+    const key = name.startsWith('ONE') ? 'one' : name === 'CONTEXT' ? 'context' : 'words';
+    const text = reply.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : undefined).trim();
+    if (text && !out[key]) out[key] = text;
+  });
+  return out.one && (out.context || out.words) ? out : null;
+}
+
 export class AiError extends Error {
   constructor(public kind: 'noendpoint' | 'network' | 'http' | 'bad', msg: string) {
     super(msg);

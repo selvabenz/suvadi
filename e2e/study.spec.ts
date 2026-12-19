@@ -49,9 +49,10 @@ test.describe('study page', () => {
     );
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
-    await c.locator('.rail .ai').click();
+    await c.locator('.actions .word').click();
+    await expect(c.locator('.actions .go')).toBeDisabled(); // nothing picked yet
     await c.locator('.w', { hasText: /^faith/ }).click();
-    await page.locator('.selbar .btn.primary').click();
+    await c.locator('.actions .go').click();
     const explain = page.locator('.page .explain');
     await expect(explain).toContainText('faith');
     await expect(page.locator('.page .orig li').first()).toContainText('πίστιν');
@@ -86,8 +87,7 @@ test.describe('study page', () => {
     });
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
-    await c.locator('.rail .ai').click();
-    await page.locator('.selbar .btn.primary').click();
+    await c.locator('.actions .verse').click();
 
     // no typing: the explanation arrives by itself
     const reply = page.locator('.page .explain .reply');
@@ -95,7 +95,8 @@ test.describe('study page', () => {
     const [, notes, words] = /notes:(\d+) words:(\d+)/.exec(await reply.innerText())!;
     expect(Number(notes)).toBeGreaterThan(0);
     expect(Number(words)).toBeGreaterThan(0);
-    expect(asked[0].message).toBe('Explain this verse simply.\n\n(Please answer in English.)'); // the ULT is English
+    expect(asked[0].message).toContain('[ONE LINE]');
+    expect(asked[0].message).toContain('(Please answer in English.)'); // the ULT is English
 
     await page.locator('.page .explain .deeper').click();
     const chat = page.locator('.chat[role=dialog]');
@@ -111,6 +112,27 @@ test.describe('study page', () => {
     await expect(reply).toBeVisible();
   });
 
+  test('an explanation in three parts shows as three cards', async ({ page }) => {
+    await page.route('https://ai.example.test/ask', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ reply: '[ONE LINE]\nPaul serves God.\n\n[CONTEXT]\nThe letter opens here.\n\n[WORDS]\ndoulos: a servant' }),
+      }),
+    );
+    await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
+    await card(page, '1:1').locator('.actions .verse').click();
+    const explain = page.locator('.page .explain');
+    await expect(explain.locator('.sec.one')).toContainText('In one line');
+    await expect(explain.locator('.sec.one p')).toHaveText('Paul serves God.');
+    await expect(explain.locator('.sec.ctx p')).toHaveText('The letter opens here.');
+    await expect(explain.locator('.sec.wrd p')).toHaveText('doulos: a servant');
+    await expect(explain.locator('.reply')).toHaveCount(0);
+    await explain.locator('.deeper').click();
+    await expect(page.locator('.chat .msg').first()).toContainText('Context in the passage');
+  });
+
   test('Explain on circled words asks about those words', async ({ page }) => {
     let selection = '';
     await page.route('https://ai.example.test/ask', async (route) => {
@@ -119,9 +141,10 @@ test.describe('study page', () => {
     });
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
-    await c.locator('.rail .ai').click();
+    await c.locator('.actions .word').click();
+    await expect(c.locator('.actions .go')).toBeDisabled(); // nothing picked yet
     await c.locator('.w', { hasText: /^faith/ }).click();
-    await page.locator('.selbar .btn.primary').click();
+    await c.locator('.actions .go').click();
     await expect(page.locator('.page .explain .reply')).toHaveText('explained');
     expect(selection).toContain('faith');
   });
