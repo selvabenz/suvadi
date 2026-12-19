@@ -19,7 +19,6 @@ Live: <https://selvabenz.github.io/suvadi/> (published from `main` by GitHub Act
 | Tab | What it does |
 |---|---|
 | **வாசி / Read** | One verse per screen, vertical snap scroll. Section headings and Psalm titles appear above the verse they introduce. Words of Jesus in red (switchable). Footnote and cross-reference markers inline. Double-tap a verse to like it (red heart); long-press, or tap ⋯, for the icon-only study, bookmark, note and share menu. Swipe right for the next chapter, left for the previous one (or the arrow keys on a desktop). Tap ✦ to explain: the verse turns into tappable words; circle a word or phrase and open its explanation. Tap with two fingers to share the verse on WhatsApp. Book introductions (the translation's own `\ip` paragraphs) are the first card of each book. |
-| **Listen** | Read aloud with the device's own voices (nothing leaves the device). The loudspeaker on the verse reads it in the Bible's language and goes on verse by verse to the end of the chapter or book; a player under the top bar has previous verse, play / pause, next verse, speed and close (Space also plays and pauses). Scrolling to another verse reads from there. On the study page a loudspeaker reads the verse, the footnotes, the notes, a key-term article and the Explain answer (Greek, Hebrew and Strong's numbers are skipped; a note that is still in English is read by an English voice). The book introduction can be read too. |
 | **Easier to see and to use without sight** | A High contrast theme (white on black, yellow accent); text size up to 300%; Size of buttons and menus up to 150% (the whole app is zoomed); Bold text. Keyboard focus always shows a ring; the up and down arrow keys move verse by verse; dialogs take the focus, keep Tab inside and give the focus back when closed; a screen reader is told the reference when the verse changes and skips the empty off-screen cards. |
 | **Dictation** | Where the browser can listen (Chrome, Edge, Safari): a microphone beside the Explain buttons asks a spoken question about the verse; in Explain word, saying a word marks it in the verse; in Dig deeper the microphone fills the question box. In Chrome the sound goes to Google's speech service to be turned into text, and Settings says so. |
 | **Study page** | A full page for the verse: a Back pill, the verse in a quote card with a copy button, and tabs: **My note** (save on the device; share it with the verse, or to WhatsApp, with two icon buttons), **Footnotes**, **Cross refs** (the translation's own and OpenBible.info related verses), **Words** (Hebrew/Greek words from STEP Bible, each linked to its Translation Words article) and **Helps** (unfoldingWord Translation Notes and key terms). Every section is a card with a copy button. In the ULT each note shows the English words it is about, and Explain lists the original words under a circled phrase. |
@@ -27,7 +26,7 @@ Live: <https://selvabenz.github.io/suvadi/> (published from `main` by GitHub Act
 | **TV** | "Show on a TV" (verse ⋯ menu or Settings): TV mode on this screen (one verse very large, screen kept awake, arrow keys / TV remote / swipe / tap to move, optional auto-advance) for phone screen mirroring; a QR code and link that opens the verse in TV mode on a smart TV's browser; "Present on TV" from desktop Chrome/Edge to a Chromecast or connected display, following the reader verse by verse. Links: `?ref=JHN.3.16&t=ta-irv` opens a verse, `?tv=1&ref=…` opens TV mode. A phone cannot present a web page to a TV itself; use its own Cast / Smart View / AirPlay mirroring with TV mode. |
 | **சேமித்தவை / Saved** | Bookmarks, liked verses and notes, stored only on the device. |
 | **தேடு / Search** | Recent references and recent searches (on the device, with Clear). A typed reference in any shipped language: the long name, short name, abbreviation or header from the USFM of every translation ("யோவான் எழுதின நற்செய்தி 3:16", "யோவா 3:16", "John 3:16"), common English abbreviations ("Jn 3:16-18", "I John 1", "Song of Solomon 2", "Ps 23"), a chapter alone or a book alone; or a substring search over the whole Bible. |
-| **அமைப்புகள் / Settings** | Grouped cards: Listen (show the button, speed, voice for the open Bible's language, say verse numbers, read to the end of the chapter or book, test the voice), Reading (translation: Tamil, Hindi, Malayalam and Punjabi IRV, Literal Text ULT, ESV online; also from the Bible menu on the top-left pill; theme, font, text size, line spacing, alignment, red letters, chapter:verse label, headings), Language, TV (show on a TV, auto-advance, TV theme), Explain (AI), Gestures, App, About. |
+| **அமைப்புகள் / Settings** | Grouped cards: Reading (translation: Tamil, Hindi, Malayalam and Punjabi IRV, Literal Text ULT, ESV online; also from the Bible menu on the top-left pill; theme, font, text size, line spacing, alignment, red letters, chapter:verse label, headings), Language, TV (show on a TV, auto-advance, TV theme), Explain (AI), Gestures, App, About. |
 
 Everything the reader does stays in `localStorage` on the device. There is no
 account, no server and no analytics. (Two things do leave the device, both only
@@ -57,10 +56,10 @@ public/data/tn/ twl/           Translation Notes and Words links per chapter, wi
 public/data/tw/ ta/            Translation Words articles (953) and the Academy articles notes cite, shared
 public/fonts/                  Meera Inimai (regular), OFL
 src/lib/a11y.ts                focus handling shared by the dialogs
-src/lib/speech.ts              read aloud without a browser: which voice, cutting a verse into utterances, the next verse, matching a spoken word
-src/lib/speaker.svelte.ts      the one voice (speechSynthesis) and the one ear (SpeechRecognition) of the app
+src/lib/speech.ts              dictation without a browser: the recogniser's language tag, matching a spoken word; the next and previous verse
+src/lib/speaker.svelte.ts      dictation: the browser's SpeechRecognition
 src/lib/                       data loading, reference parsing, verse layout, plan builder, i18n, state, BT Servant call (bts.ts)
-src/lib/components/            Feed, VerseCard, Picker, StudySheet (+ Tabs, NotesTab, FootnotesTab, XrefsTab, WordsTab, HelpsTab, HelpArticle, ExplainPanel, AskBox), PlanView, SavedView, SearchView, SettingsView, ListenBar, SpeakButton, MicButton
+src/lib/components/            Feed, VerseCard, Picker, StudySheet (+ Tabs, NotesTab, FootnotesTab, XrefsTab, WordsTab, HelpsTab, HelpArticle, ExplainPanel, AskBox), PlanView, SavedView, SearchView, SettingsView, MicButton
 src/lib/__tests__/             Vitest tests for refs, plan, layout, gestures, study helpers, Markdown-lite, the AI client and BT Servant helpers
 ```
 
@@ -211,8 +210,8 @@ be **GitHub Actions** (once). A root domain needs a build with no `BASE_PATH`.
 - Full data build on the 66 real IRV Tamil files: 1,189 chapters, 31,092 verse
   records (two are bridges: Luke 1:68-79, Revelation 12:17-18), 1,419
   footnotes, 3,414 cross-references.
-- `npm run check`, `npm run test` (102 unit tests), `npm run build` and
-  `npx playwright test` (54 browser tests in `e2e/`: reader speed and place, listen and dictation, accessibility,
+- `npm run check`, `npm run test` (89 unit tests), `npm run build` and
+  `npx playwright test` (50 browser tests in `e2e/`: reader speed and place, dictation, accessibility,
   long words, study page, notes to WhatsApp, explain, TV link / QR /
   presenting, Bible menu, search and history, settings) run in the deploy
   workflow on every push; a failing test stops the deploy.
@@ -223,9 +222,8 @@ be **GitHub Actions** (once). A root domain needs a build with no `BASE_PATH`.
   native review.
 - Search is a plain substring match; it does not normalise sandhi or spelling
   variants.
-- Listen and dictation are tested against a simulated speech API only. Voices
-  differ by device: try Tamil, Hindi, Malayalam and Punjabi on a real Android
-  phone and an iPhone, and Listen together with TalkBack / VoiceOver.
+- Dictation is tested against a simulated speech API only; try it in Tamil,
+  Hindi, Malayalam and Punjabi on a real Android phone and an iPhone.
 - Used on an Android phone; not yet tried on an iPhone (where there is no
   element fullscreen for TV mode).
 - "Present on TV" (desktop Chrome/Edge to a Chromecast or display) is tested

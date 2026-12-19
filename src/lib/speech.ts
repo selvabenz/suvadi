@@ -1,13 +1,7 @@
 import type { Book, Ref, Verse } from './types';
 
-// Listen (read aloud) uses the device's own voices through the Web Speech API:
-// nothing is fetched and no text leaves the device. This file is the part that
-// needs no browser: which voice, how a verse is cut into utterances, and which
-// verse comes next. speaker.svelte.ts does the speaking.
-
-export function speechSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-}
+// Speech helpers that need no browser: the language tag a recogniser is given,
+// matching a spoken word to the verse, and the verse before and after.
 
 const TAGS: Record<string, string> = { ta: 'ta-IN', hi: 'hi-IN', ml: 'ml-IN', pa: 'pa-IN' };
 
@@ -18,105 +12,6 @@ export function langTag(lang: string, deviceLang = typeof navigator !== 'undefin
   const base = norm.toLowerCase();
   if (base === 'en') return /^en-/i.test(deviceLang) ? deviceLang : 'en-IN';
   return TAGS[base] ?? norm;
-}
-
-/** The language part of a voice's tag (Android writes "ta_IN"). */
-function baseOf(tag: string): string {
-  return tag.replace('_', '-').split('-')[0].toLowerCase();
-}
-
-export interface VoiceLike {
-  voiceURI: string;
-  name: string;
-  lang: string;
-  localService?: boolean;
-  default?: boolean;
-}
-
-/** The device's voices for a language, on-device ones first. */
-export function voicesFor<V extends VoiceLike>(voices: V[], lang: string): V[] {
-  const base = baseOf(lang);
-  const want = langTag(lang).toLowerCase();
-  const score = (v: V) => (v.localService ? 0 : 2) + (v.lang.replace('_', '-').toLowerCase() === want ? 0 : 1);
-  return voices.filter((v) => baseOf(v.lang) === base).sort((a, b) => score(a) - score(b));
-}
-
-/** The reader's chosen voice if the device still has it, else the best one for the language, else none. */
-export function pickVoice<V extends VoiceLike>(voices: V[], lang: string, preferredURI?: string): V | null {
-  const mine = voicesFor(voices, lang);
-  return (preferredURI && mine.find((v) => v.voiceURI === preferredURI)) || mine[0] || null;
-}
-
-/** The device's voices; some browsers only have them after `voiceschanged`. */
-export function loadVoices(timeout = 1500): Promise<SpeechSynthesisVoice[]> {
-  if (!speechSupported()) return Promise.resolve([]);
-  const synth = window.speechSynthesis;
-  const now = synth.getVoices();
-  if (now.length) return Promise.resolve(now);
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      synth.removeEventListener?.('voiceschanged', finish);
-      resolve(synth.getVoices());
-    };
-    synth.addEventListener?.('voiceschanged', finish);
-    setTimeout(finish, timeout);
-  });
-}
-
-function pieces(s: string, re: RegExp): string[] {
-  return s.match(re) ?? [s];
-}
-
-/**
- * Cut text into short utterances at sentence ends, then at commas, then at
- * spaces; never inside a word. Chrome stops speaking part way through a long
- * utterance, so nothing longer than `max` is handed to it.
- */
-export function chunkText(text: string, max = 180): string[] {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (!clean) return [];
-  if (clean.length <= max) return [clean];
-  const small: string[] = [];
-  for (const sentence of pieces(clean, /[^.!?।॥]+[.!?।॥]*["'”’)\]]*\s*|[.!?।॥]+\s*/g)) {
-    if (sentence.length <= max) {
-      small.push(sentence);
-      continue;
-    }
-    for (const clause of pieces(sentence, /[^,;:—]+[,;:—]*\s*|[,;:—]+\s*/g)) {
-      if (clause.length <= max) small.push(clause);
-      else small.push(...pieces(clause, /\S+\s*/g));
-    }
-  }
-  // join neighbours again while they fit: fewer utterances, fewer gaps
-  const out: string[] = [];
-  let cur = '';
-  for (const p of small) {
-    if (cur && (cur + p).trimEnd().length > max) {
-      out.push(cur.trim());
-      cur = '';
-    }
-    cur += p;
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
-
-/**
- * What is said for a verse, in order: the chapter ("John 3", at the start of a
- * chapter), the section heading, a Psalm's title, the verse number, the text.
- */
-export function verseSpeech(verse: Verse, opts: { heading?: boolean; chapterLabel?: string; number?: boolean } = {}): string[] {
-  return [
-    opts.chapterLabel,
-    opts.heading ? verse.heading : undefined,
-    verse.superscription,
-    opts.number ? verse.id.replace('-', ' – ') : undefined,
-    verse.lead,
-    verse.text,
-  ].filter((s): s is string => !!s && !!s.trim());
 }
 
 /** The verse record a reference points at: its own, or the bridge it falls in. */
@@ -147,40 +42,6 @@ export function nextVerseRef(book: Book, r: Ref): Ref | null {
 /** The verse before, or null at the first one of the loaded book. */
 export function prevVerseRef(book: Book, r: Ref): Ref | null {
   return neighbour(book, r, -1);
-}
-
-/**
- * Plain text for the voice: no Markdown marks or link targets, no Hebrew or
- * Greek letters (an Indian-language voice cannot read them) and no Strong's numbers.
- */
-export function speakable(text: string): string {
-  return text
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF\uFB1D-\uFB4F]+/g, ' ')
-    .replace(/\b[GH]\d{1,5}[a-z]?\b/g, ' ')
-    .replace(/[*_#`]/g, '')
-    .replace(/\(\s*[,;·\s]*\)/g, ' ')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ ?\n ?/g, '\n')
-    .replace(/ ([,.;:!?])/g, '$1')
-    .trim();
-}
-
-const SCRIPTS: Record<string, RegExp> = {
-  ta: /[\u0B80-\u0BFF]/,
-  hi: /[\u0900-\u097F]/,
-  ml: /[\u0D00-\u0D7F]/,
-  pa: /[\u0A00-\u0A7F]/,
-};
-
-/**
- * The language to read `text` in: `lang`, or English when the text has no
- * letter of that language's script (notes that are not translated yet).
- */
-export function guessLang(text: string, lang: string): string {
-  const script = SCRIPTS[lang.split('-')[0].toLowerCase()];
-  return script && !script.test(text) ? 'en' : lang;
 }
 
 const bare = (s: string): string[] => Array.from(s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ''));

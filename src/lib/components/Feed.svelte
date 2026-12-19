@@ -4,7 +4,6 @@
   import { t } from '../i18n';
   import { swipe, twoFingerTap } from '../gestures';
   import VerseCard from './VerseCard.svelte';
-  import SpeakButton from './SpeakButton.svelte';
 
   type Item =
     | { kind: 'intro'; key: string }
@@ -25,9 +24,6 @@
     isBookmarked,
     isLiked,
     hasNote,
-    listenOn = false,
-    speaking = false,
-    onListen,
     onCurrent,
     onNavigate,
     onStep,
@@ -53,11 +49,6 @@
     isBookmarked: (r: Ref) => boolean;
     isLiked: (r: Ref) => boolean;
     hasNote: (r: Ref) => boolean;
-    /** Show the Listen (read aloud) button on each verse. */
-    listenOn?: boolean;
-    /** The verse on screen is being read aloud. */
-    speaking?: boolean;
-    onListen?: () => void;
     onCurrent: (r: Ref) => void;
     onNavigate: (r: Ref) => void;
     /** Horizontal swipe: 1 = next chapter (swipe right), -1 = previous (swipe left). */
@@ -148,7 +139,7 @@
   {#each items as item, i (item.key)}
     {#if item.kind === 'intro'}
       <article class="card intro" data-key="intro">
-        <div class="label"><span class="ref">{meta.long || meta.name}</span> <SpeakButton speech={() => [meta.long || meta.name, ...book.intro.map((b) => b.text)]} speechLang={textLang} {lang} /></div>
+        <div class="label"><span class="ref">{meta.long || meta.name}</span></div>
         <div class="scroll">
           <h3>{t(lang, 'bookIntro')}</h3>
           {#each book.intro as block}
@@ -183,9 +174,6 @@
           bookmarked={isBookmarked(ref)}
           liked={isLiked(ref)}
           hasNote={hasNote(ref)}
-          {listenOn}
-          {speaking}
-          {onListen}
           onStudy={(section) => onStudy(ref, item.verse, section)}
           onBookmark={() => onBookmark(ref)}
           onLike={() => onLike(ref)}
@@ -246,8 +234,7 @@
     scroll-snap-stop: always;
     display: flex;
     flex-direction: column;
-    /* --listen-h: room for the read-aloud player under the top bar */
-    padding: calc(var(--top-h) + var(--safe-top) + 10px + var(--listen-h, 0px)) 20px calc(var(--nav-h) + var(--safe-bottom) + 10px);
+    padding: calc(var(--top-h) + var(--safe-top) + 10px) 20px calc(var(--nav-h) + var(--safe-bottom) + 10px);
     content-visibility: auto;
     contain-intrinsic-size: auto 100dvh;
     contain: strict;

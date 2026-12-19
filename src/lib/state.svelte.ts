@@ -32,11 +32,6 @@ export interface Settings {
   helpsEnglish: boolean;  // notes and key terms in English even where the Bible's language has them
   uiScale: number;        // size of buttons, menus and pages: 1 .. 1.5
   boldText: boolean;      // heavier letters everywhere
-  listen: boolean;        // the Listen (read aloud) button in the reader
-  listenRate: number;     // speaking speed, 0.5 .. 2
-  listenVoices: Record<string, string>;  // the chosen device voice (voiceURI) per language
-  listenRefs: boolean;    // say the verse number before each verse
-  listenUntil: 'chapter' | 'book';  // where reading aloud stops by itself
 }
 
 export interface Bookmark { at: string }
@@ -71,7 +66,7 @@ interface Persisted {
 }
 
 const DEFAULTS: Persisted = {
-  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark', helpsEnglish: false, wordsOriginalFirst: false, uiScale: 1, boldText: false, listen: true, listenRate: 1, listenVoices: {}, listenRefs: false, listenUntil: 'book' },
+  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark', helpsEnglish: false, wordsOriginalFirst: false, uiScale: 1, boldText: false },
   place: { book: 'JHN', ch: 1, v: 1 },
   bookmarks: {},
   likes: {},

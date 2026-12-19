@@ -47,9 +47,6 @@
     bookmarked,
     liked,
     hasNote,
-    listenOn = false,
-    speaking = false,
-    onListen,
     onStudy,
     onBookmark,
     onLike,
@@ -73,11 +70,6 @@
     bookmarked: boolean;
     liked: boolean;
     hasNote: boolean;
-    /** Show the Listen (read aloud) button. */
-    listenOn?: boolean;
-    /** This verse is being read aloud. */
-    speaking?: boolean;
-    onListen?: () => void;
     onStudy: (section?: StudySection) => void;
     onBookmark: () => void;
     onLike: () => void;
@@ -420,11 +412,6 @@
       <button onclick={onShare} aria-label={t(lang, 'share')} title={t(lang, 'share')}><Icon name="share" /></button>
       <button onclick={() => { open = false; onTv(); }} aria-label={t(lang, 'tvOpen')} title={t(lang, 'tvOpen')}><Icon name="tv" /></button>
     </div>
-  {/if}
-  {#if listenOn && onListen}
-    <button class="hear" class:on={speaking} onclick={onListen} aria-pressed={speaking} aria-label={t(lang, speaking ? 'listenPause' : 'listen')} title={t(lang, speaking ? 'listenPause' : 'listen')}>
-      <Icon name={speaking ? 'pause' : 'volume'} />
-    </button>
   {/if}
   <button class="like" class:liked onclick={like} aria-pressed={liked} aria-label={t(lang, 'like')} title={t(lang, 'like')}>
     <Icon name="heart" filled={liked} />

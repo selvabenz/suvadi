@@ -24,7 +24,6 @@
   import HelpsTab from './HelpsTab.svelte';
   import HelpArticle from './HelpArticle.svelte';
   import Icon from './Icon.svelte';
-  import SpeakButton from './SpeakButton.svelte';
   import { modal } from '../a11y';
 
   let {
@@ -328,7 +327,6 @@
     <div class="qtext" use:fitWords>{#each quoteParts as part}{#if part.mark}<mark>{part.s}</mark>{:else}{part.s}{/if}{/each}</div>
     <footer>
       <span class="abbr">{manifest.abbr}</span>
-      <SpeakButton speech={verse.text} speechLang={manifest.lang} {lang} />
       <button class="iconbtn" onclick={copyVerse} aria-label={t(lang, 'copy')} title={t(lang, 'copy')}><Icon name="copy" size={17} /></button>
     </footer>
   </blockquote>
@@ -356,7 +354,7 @@
   <div role="tabpanel">
     {#if article}
       <button class="pill artback" onclick={() => (article = null)}><Icon name="chevron-left" size={16} /> {t(lang, 'back')}</button>
-      <HelpArticle kind={article.kind} id={article.id} {lang} {helpsLang} {twTitle} onOpen={openArticle} />
+      <HelpArticle kind={article.kind} id={article.id} {lang} {twTitle} onOpen={openArticle} />
     {:else if active === 'notes'}
       <NotesTab initial={note} {lang} autofocus={section === 'notes'} onSave={onSaveNote} {onShare} {onWhatsApp} onCopy={copyWithNote} verseText={verse.text} refLabel={`${title} (${manifest.abbr})`} bind:draft />
     {:else if active === 'footnotes'}

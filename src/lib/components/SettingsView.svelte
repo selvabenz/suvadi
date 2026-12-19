@@ -1,15 +1,14 @@
 <script lang="ts">
   import type { FontId, Lang, Manifest, TextAlign, Theme, TranslationInfo } from '../types';
-  import { editionLabel, languageName, t, type StringKey } from '../i18n';
+  import { editionLabel, t, type StringKey } from '../i18n';
   import { app } from '../state.svelte';
   import { ESV_ID, ESV_NOTICE, hasBuildKey } from '../esv';
   import Icon from './Icon.svelte';
   import Switch from './Switch.svelte';
   import Choice from './Choice.svelte';
   import GestureDemo from './GestureDemo.svelte';
-  import { onMount, type ComponentProps } from 'svelte';
+  import type { ComponentProps } from 'svelte';
   import { speaker } from '../speaker.svelte';
-  import { loadVoices, voicesFor } from '../speech';
 
   type Gesture = ComponentProps<typeof GestureDemo>['kind'];
 
@@ -65,39 +64,6 @@
   const sample = $derived(manifest?.sample || 'ஆதியிலே தேவன் வானத்தையும் பூமியையும் படைத்தார்.');
   const esvUsable = $derived(hasBuildKey() || !!app.settings.esvKey);
   const version: string = __APP_VERSION__;
-
-  // Listen: the device's voices for the language of the open Bible.
-  let voices = $state<SpeechSynthesisVoice[]>([]);
-  let voicesLoaded = $state(false);
-  onMount(() => {
-    loadVoices().then((v) => {
-      voices = v;
-      voicesLoaded = true;
-    });
-    return () => {
-      if (speaker.activeId === 'test') speaker.stop();
-    };
-  });
-  const bibleLang = $derived(manifest?.lang ?? 'en');
-  const langVoices = $derived(voicesFor(voices, bibleLang));
-  function setVoice(uri: string) {
-    const next = { ...app.settings.listenVoices };
-    if (uri) next[bibleLang] = uri;
-    else delete next[bibleLang];
-    app.update('listenVoices', next);
-  }
-  function testVoice() {
-    if (speaker.activeId === 'test') {
-      speaker.stop();
-      return;
-    }
-    speaker.say('test', sample, {
-      lang: bibleLang,
-      voices: app.settings.listenVoices,
-      rate: app.settings.listenRate,
-      onError: () => speaker.notify(t(lang, 'listenFailed')),
-    });
-  }
   const autoSteps = [0, 10, 15, 20, 30, 60];
   const uiSteps = [1, 1.15, 1.3, 1.5];
   const gestures: { kind: Gesture; key: StringKey }[] = [
@@ -123,52 +89,6 @@
         </div>
       </div>
     </div>
-  </section>
-
-  <!-- Listen (read aloud) and dictation -->
-  <section class="group listen">
-    <h3 class="label"><Icon name="volume" size={15} /> {t(lang, 'listen')}</h3>
-    {#if !speaker.canSpeak}
-      <div class="card rows"><p class="row noicon block sub">{t(lang, 'listenUnsupported')}</p></div>
-    {:else}
-      <div class="card rows">
-        <Switch checked={app.settings.listen} label={t(lang, 'listenShow')} sub={t(lang, 'listenShowSub')} onChange={(v) => app.update('listen', v)} />
-        <div class="row noicon block">
-          <div class="sl"><span>{t(lang, 'listenSpeed')}</span><span class="val">{Number(app.settings.listenRate.toFixed(2))}×</span></div>
-          <input type="range" min="0.5" max="2" step="0.05" value={app.settings.listenRate}
-            oninput={(e) => app.update('listenRate', Number((e.target as HTMLInputElement).value))} aria-label={t(lang, 'listenSpeed')} />
-        </div>
-        <Switch checked={app.settings.listenRefs} label={t(lang, 'listenRefs')} onChange={(v) => app.update('listenRefs', v)} />
-        <div class="row noicon block">
-          <div class="sl"><span>{t(lang, 'listenUntil')}</span></div>
-          <div class="seg" role="radiogroup" aria-label={t(lang, 'listenUntil')}>
-            <button class:on={app.settings.listenUntil === 'chapter'} role="radio" aria-checked={app.settings.listenUntil === 'chapter'} onclick={() => app.update('listenUntil', 'chapter')}>{t(lang, 'listenUntilChapter')}</button>
-            <button class:on={app.settings.listenUntil === 'book'} role="radio" aria-checked={app.settings.listenUntil === 'book'} onclick={() => app.update('listenUntil', 'book')}>{t(lang, 'listenUntilBook')}</button>
-          </div>
-        </div>
-      </div>
-
-      <p class="cap">{t(lang, 'listenVoice')}: {languageName(bibleLang)}</p>
-      <div class="card rows">
-        {#if langVoices.length}
-          <Choice
-            name={t(lang, 'listenVoice')}
-            value={langVoices.some((v) => v.voiceURI === app.settings.listenVoices[bibleLang]) ? app.settings.listenVoices[bibleLang] : ''}
-            options={[{ id: '', label: t(lang, 'listenVoiceAuto') }, ...langVoices.map((v) => ({ id: v.voiceURI, label: v.name, sub: v.lang }))]}
-            onChange={setVoice}
-          />
-        {:else if voicesLoaded}
-          <p class="row noicon block sub novoice">{t(lang, 'listenNoVoice').replace('{x}', languageName(bibleLang))}</p>
-        {/if}
-        <button class="row testvoice" onclick={testVoice} aria-pressed={speaker.activeId === 'test'}>
-          <span class="lead"><Icon name={speaker.activeId === 'test' ? 'stop' : 'play'} size={20} filled /></span>
-          <span class="rl"><span>{t(lang, speaker.activeId === 'test' ? 'listenStop' : 'listenTest')}</span><span class="sub" lang={manifest?.lang}>{sample}</span></span>
-          <span></span>
-        </button>
-        <p class="row noicon block sub">{t(lang, 'listenHint')}</p>
-        {#if speaker.canHear}<p class="row noicon block sub">{t(lang, 'dictationHint')}</p>{/if}
-      </div>
-    {/if}
   </section>
 
   <!-- Gestures: each with a small looping picture of the gesture -->
@@ -329,6 +249,7 @@
     <h3 class="label"><Icon name="sparkle" size={15} /> {t(lang, 'setExplain')}</h3>
     <div class="card rows">
       <p class="row noicon block sub">{t(lang, 'aiHint')}</p>
+      {#if speaker.canHear}<p class="row noicon block sub">{t(lang, 'dictationHint')}</p>{/if}
       <Switch checked={app.settings.wordsOriginalFirst} label={t(lang, 'wordsOriginalFirst')} sub={t(lang, 'wordsOriginalFirstHint')} onChange={(v) => app.update('wordsOriginalFirst', v)} />
       <label class="row noicon block field">
         <span class="fl">{t(lang, 'aiKey')}</span>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import type { Book, Manifest, Ref, Selection, StudySection, TranslationInfo, Verse } from './lib/types';
   import { DEFAULT_TRANSLATION, getVerse, loadBook, loadBookIndex, loadManifest, loadNotes, loadTranslations, loadWords, setHelpsLang } from './lib/data';
   import { versesOf } from './lib/study';
@@ -24,9 +24,8 @@
   import SavedView from './lib/components/SavedView.svelte';
   import SearchView from './lib/components/SearchView.svelte';
   import SettingsView from './lib/components/SettingsView.svelte';
-  import ListenBar from './lib/components/ListenBar.svelte';
   import { speaker } from './lib/speaker.svelte';
-  import { findVerse, nextVerseRef, prevVerseRef, verseSpeech } from './lib/speech';
+  import { nextVerseRef, prevVerseRef } from './lib/speech';
 
   type View = 'read' | 'plan' | 'saved' | 'search' | 'settings' | 'tv';
   // The bottom bar is icons only; the names are the accessible labels and tooltips.
@@ -155,7 +154,6 @@
     if (!manifest || id === loadedFor) return;
     const previous = loadedFor;
     loadedFor = id;
-    untrack(stopListening);
     const place = current;
     loadManifest(id)
       .then(async (m) => {
@@ -200,8 +198,6 @@
   let placeTimer: ReturnType<typeof setTimeout> | undefined;
   function onCurrent(r: Ref) {
     current = r;
-    // the reader moved to another verse while listening: read from there
-    if (listening === 'playing' && spokenKey(r) !== speakingKey) speakFrom(r);
     clearTimeout(placeTimer);
     placeTimer = setTimeout(() => app.setPlace(r), 400);
   }
@@ -216,17 +212,12 @@
   function onKey(e: KeyboardEvent) {
     if (view !== 'read' || picker || study || tvSheet || trSheet || tour) return;
     if ((e.target as HTMLElement).closest('input, textarea')) return;
-    if (e.key === ' ' && listenOn && !(e.target as HTMLElement).closest('button, a, select, [role=button], [role=tab]')) {
-      e.preventDefault();
-      toggleListen();
-      return;
-    }
     if (e.key === 'ArrowRight') step(1);
     else if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'ArrowUp' || e.key === 'PageUp') {
       // the next / previous verse without a swipe
       e.preventDefault();
-      listenStep(e.key === 'ArrowDown' || e.key === 'PageDown' ? 1 : -1);
+      verseStep(e.key === 'ArrowDown' || e.key === 'PageDown' ? 1 : -1);
     }
   }
 
@@ -301,129 +292,15 @@
     showToast(t(lang, 'whatsapp'));
   }
 
-  // ---- Listen (read aloud) ---------------------------------------------
-  // The verse on screen is spoken with the device's own voice; when it ends
-  // the feed moves to the next verse and that one is spoken, and so on to the
-  // end of the chapter or book. Pause stops at the verse; Play starts it again.
+  // dictation reports its problems (microphone not allowed, nothing heard) in the app's toast
   speaker.notify = showToast;
-  let listening = $state<'off' | 'playing' | 'paused'>('off');
-  let speakingKey = '';   // the verse being spoken (or about to be)
-  let saidChapter = '';   // the chapter whose name was last spoken
-  const listenOn = $derived(app.settings.listen && speaker.canSpeak);
 
-  /** The key of the verse record a reference falls in (a bridge is one record). */
-  function spokenKey(r: Ref): string {
-    const v = book && book.code === r.book ? findVerse(book, r) : undefined;
-    return refKey({ book: r.book, ch: r.ch, v: v?.n ?? r.v });
-  }
-  function speakFrom(r: Ref) {
-    const ch = book && book.code === r.book ? book.chapters.find((c) => c.n === r.ch) : undefined;
-    const v = (book && ch && findVerse(book, r)) || ch?.verses[0];
-    if (!manifest || !v) {
-      stopListening();
-      return;
-    }
-    const at: Ref = { book: r.book, ch: r.ch, v: v.n };
-    listening = 'playing';
-    speakingKey = refKey(at);
-    const chKey = `${r.book}.${r.ch}`;
-    const chapterLabel = chKey === saidChapter ? undefined : `${books.find((b) => b.code === r.book)?.name ?? ''} ${r.ch}`;
-    saidChapter = chKey;
-    speaker.say('reader', verseSpeech(v, { heading: app.settings.showHeadings, chapterLabel, number: app.settings.listenRefs }), {
-      lang: manifest.lang,
-      voices: app.settings.listenVoices,
-      rate: app.settings.listenRate,
-      onDone: () => advance(at),
-      onError: () => {
-        listening = 'paused';
-        showToast(t(lang, 'listenFailed'));
-      },
-    });
-  }
-  /** The verse was read to its end: on to the next, or stop where the reader asked. */
-  async function advance(from: Ref) {
-    if (listening !== 'playing' || !book) return;
-    let next = nextVerseRef(book, from);
-    const byChapter = app.settings.listenUntil === 'chapter';
-    if (next && next.ch !== from.ch && byChapter) next = null;
-    if (!next && !byChapter) {
-      // a book that is loaded one chapter at a time (online) goes on into its next chapter
-      const nc = nextChapter(books, from.book, from.ch);
-      if (nc && nc.book === from.book) next = { book: nc.book, ch: nc.ch, v: 1 };
-    }
-    if (!next) {
-      listening = 'paused';
-      showToast(t(lang, 'listenEnd'));
-      return;
-    }
-    speakingKey = refKey(next);
-    if (!(await open(next))) {
-      listening = 'paused';
-      return;
-    }
-    if (listening === 'playing') speakFrom(next);
-  }
-  function toggleListen() {
-    if (listening === 'playing') {
-      listening = 'paused';
-      speaker.stop();
-      return;
-    }
-    if (listening === 'off') saidChapter = '';
-    speakFrom(current);
-  }
-  function stopListening() {
-    if (listening === 'off') return;
-    if (speaker.activeId === 'reader') speaker.stop();
-    listening = 'off';
-  }
-  /** The next or previous verse: the player's buttons, and the up / down arrow keys. */
-  function listenStep(dir: 1 | -1) {
+  /** The next or previous verse (the up / down arrow keys); past the ends of the book, the next chapter. */
+  function verseStep(dir: 1 | -1) {
     if (!book) return;
     const to = (dir === 1 ? nextVerseRef : prevVerseRef)(book, current);
-    if (!to) {
-      step(dir);
-      return;
-    }
-    if (listening === 'playing') {
-      speakingKey = refKey(to);
-      speakFrom(to);
-    }
-    target = { ...to };
-  }
-  function listenRate(rate: number) {
-    app.update('listenRate', rate);
-    if (listening === 'playing') speakFrom(current);
-  }
-  // Reading stops when the reader leaves the verse feed, and waits while a sheet is open over it.
-  $effect(() => {
-    const away = view !== 'read' || !!study;
-    const covered = picker || trSheet || tvSheet || !!tour;
-    untrack(() => {
-      if (away || !listenOn) stopListening();
-      else if (covered && listening === 'playing') {
-        listening = 'paused';
-        speaker.stop();
-      }
-    });
-  });
-  // the screen stays on while a chapter is being read
-  $effect(() => {
-    if (listening !== 'playing') return;
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    navigator.wakeLock?.request('screen').then((l) => {
-      if (gone) l.release().catch(() => {});
-      else lock = l;
-    }).catch(() => {});
-    return () => {
-      gone = true;
-      lock?.release().catch(() => {});
-    };
-  });
-  function onPageHide() {
-    if (listening === 'playing') listening = 'paused';
-    speaker.stop();
+    if (to) target = { ...to };
+    else step(dir);
   }
 
   // ---- TV ---------------------------------------------------------------
@@ -560,7 +437,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} onpopstate={onPop} onpagehide={onPageHide} />
+<svelte:window onkeydown={onKey} onpopstate={onPop} />
 
 <div class="shell">
   {#if loadError}
@@ -572,7 +449,7 @@
     <div class="center muted">{t(lang, 'loading')}</div>
   {:else}
     <!-- The reader stays mounted behind the other tabs, so the Read tab comes back instantly at the same verse. -->
-    <div class="reader" class:off={view !== 'read'} class:listening={listening !== 'off'} inert={view !== 'read'}>
+    <div class="reader" class:off={view !== 'read'} inert={view !== 'read'}>
         <Feed
           {book}
           {meta}
@@ -587,9 +464,6 @@
           isBookmarked={(r) => app.isBookmarked(r)}
           isLiked={(r) => app.isLiked(r)}
           hasNote={(r) => !!app.notes[`${r.book}.${r.ch}.${r.v}`]}
-          {listenOn}
-          speaking={listening === 'playing'}
-          onListen={toggleListen}
           {onCurrent}
           onNavigate={navigate}
           onStep={step}
@@ -602,8 +476,8 @@
           onExplain={(r, v, focus, question) => { app.used('ai'); study = { r, v, section: 'explain', focus, question }; }}
           onTv={openTvSheet}
         />
-        <!-- a screen reader is told where the reader is now (not over the read-aloud voice) -->
-        <p class="sr-only" aria-live="polite">{listening === 'playing' ? '' : currentLabel}</p>
+        <!-- a screen reader is told where the reader is now -->
+        <p class="sr-only" aria-live="polite">{currentLabel}</p>
         <header class="top">
           <div class="pills">
             <button class="pill nav" onclick={() => step(-1)} aria-label={t(lang, 'prevChapter')} title={t(lang, 'prevChapter')}><Icon name="chevron-left" size={18} /></button>
@@ -617,18 +491,6 @@
             <button class="pill nav" onclick={() => step(1)} aria-label={t(lang, 'nextChapter')} title={t(lang, 'nextChapter')}><Icon name="chevron-right" size={18} /></button>
           </div>
         </header>
-        {#if listening !== 'off'}
-          <ListenBar
-            {lang}
-            playing={listening === 'playing'}
-            rate={app.settings.listenRate}
-            onToggle={toggleListen}
-            onPrev={() => listenStep(-1)}
-            onNext={() => listenStep(1)}
-            onRate={listenRate}
-            onClose={stopListening}
-          />
-        {/if}
     </div>
 
     {#if view === 'tv'}
@@ -736,8 +598,6 @@
   .shell { position: relative; height: 100%; overflow: hidden; }
   .reader { position: absolute; inset: 0; }
   .reader.off { visibility: hidden; pointer-events: none; }
-  /* room for the read-aloud player under the top bar (Feed pads its cards by it) */
-  .reader.listening { --listen-h: 48px; }
   .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
   .top {
     position: absolute;

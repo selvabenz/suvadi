@@ -45,19 +45,12 @@
     type: 'M5.5 7V4.5h13V7M12 4.5v15M9.5 19.5h5',
     download: 'M12 4.5v10M8 10.5l4 4 4-4M5 19.5h14',
     trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7',
-    play: 'M8 5.5v13l10.5-6.5z',
-    pause: 'M8.5 5.5v13M15.5 5.5v13',
-    stop: 'M7.5 7.5h9v9h-9z',
-    // read aloud: a loudspeaker with two sound waves
-    volume: 'M4.5 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.5a7.7 7.7 0 0 1 0 11',
     mic: 'M12 3.5a2.5 2.5 0 0 1 2.5 2.5v5.5a2.5 2.5 0 0 1-5 0V6A2.5 2.5 0 0 1 12 3.5zM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5M9 20.5h6',
-    'skip-back': 'M17.5 6v12L9 12zM6.5 6v12',
-    'skip-next': 'M6.5 6v12l8.5-6zM17.5 6v12',
     'chevron-left': 'M14.5 6 8.5 12l6 6',
     'chevron-right': 'M9.5 6l6 6-6 6',
     'chevron-down': 'M6 9.5l6 6 6-6',
   };
-  const FILLABLE = new Set(['heart', 'bookmark', 'note', 'play', 'stop']);
+  const FILLABLE = new Set(['heart', 'bookmark', 'note']);
   // A small solid part drawn inside the outline (the handset in the WhatsApp bubble).
   const SOLID: Record<string, { d: string; transform: string }> = {
     whatsapp: {
