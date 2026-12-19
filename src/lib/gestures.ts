@@ -6,7 +6,6 @@ export const SWIPE_MIN_PX = 60;     // shorter horizontal moves are ignored
 export const SWIPE_MAX_MS = 700;    // slower moves are a drag, not a swipe
 export const TAP_SLOP_PX = 12;      // a finger may wobble this much and still be a tap
 export const DOUBLE_TAP_MS = 320;
-export const DOUBLE_TAP_SLOP_PX = 40; // two quick taps further apart are two taps (two words), not a double tap
 export const LONG_PRESS_MS = 480;
 
 export type SwipeDir = 'left' | 'right' | null;
@@ -65,8 +64,6 @@ export function swipe(node: HTMLElement, handlers: SwipeHandlers) {
 }
 
 export interface TapHandlers {
-  /** Every single tap, at once; a double tap fires this for its first tap, then onDoubleTap. */
-  onTap?: (target: HTMLElement) => void;
   onDoubleTap?: (e: PointerEvent) => void;
   onLongPress?: (e: PointerEvent) => void;
 }
@@ -77,9 +74,8 @@ export interface TapHandlers {
  * moves more than TAP_SLOP_PX is a scroll, and cancels both gestures.
  */
 export function tap(node: HTMLElement, handlers: TapHandlers) {
-  let down: { x: number; y: number; id: number; target: HTMLElement } | null = null;
+  let down: { x: number; y: number; id: number } | null = null;
   let lastTap = 0;
-  let lastAt: { x: number; y: number; target: HTMLElement } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let longFired = false;
 
@@ -95,7 +91,7 @@ export function tap(node: HTMLElement, handlers: TapHandlers) {
       return;
     }
     if ((e.target as HTMLElement).closest('button, a, input, textarea, [role="button"]')) return;
-    down = { x: e.clientX, y: e.clientY, id: e.pointerId, target: e.target as HTMLElement };
+    down = { x: e.clientX, y: e.clientY, id: e.pointerId };
     longFired = false;
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -115,20 +111,14 @@ export function tap(node: HTMLElement, handlers: TapHandlers) {
       clear();
       return;
     }
-    const target = down.target;
     clear();
     if (longFired) return;
     const now = e.timeStamp;
-    const same = !!lastAt && lastAt.target === target
-      && Math.abs(e.clientX - lastAt.x) <= DOUBLE_TAP_SLOP_PX && Math.abs(e.clientY - lastAt.y) <= DOUBLE_TAP_SLOP_PX;
-    if (same && now - lastTap < DOUBLE_TAP_MS) {
+    if (now - lastTap < DOUBLE_TAP_MS) {
       lastTap = 0;
-      lastAt = null;
       handlers.onDoubleTap?.(e);
     } else {
       lastTap = now;
-      lastAt = { x: e.clientX, y: e.clientY, target };
-      handlers.onTap?.(target);
     }
   };
   // A long press on a touch screen also opens the browser's context menu or

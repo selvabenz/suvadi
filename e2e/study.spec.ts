@@ -49,6 +49,7 @@ test.describe('study page', () => {
     );
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
+    await c.locator('.rail .ai').click();
     await c.locator('.w', { hasText: /^faith/ }).click();
     await page.locator('.selbar .btn.primary').click();
     const explain = page.locator('.page .explain');
@@ -85,7 +86,8 @@ test.describe('study page', () => {
     });
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
-    await c.locator('.chip').click();
+    await c.locator('.rail .ai').click();
+    await page.locator('.selbar .btn.primary').click();
 
     // no typing: the explanation arrives by itself
     const reply = page.locator('.page .explain .reply');
@@ -109,30 +111,6 @@ test.describe('study page', () => {
     await expect(reply).toBeVisible();
   });
 
-  test('words show they can be tapped until the reader has tapped one', async ({ page }) => {
-    await openWith(page, { settings: { lang: 'en', translation: 'en-ult' }, place: { book: 'TIT', ch: 1, v: 1 } });
-    const c = card(page, '1:1');
-    await expect(c.locator('.cuehint')).toHaveText('Tap any word to explain it');
-    await expect(c.locator('.text')).toHaveClass(/cue/);
-    await c.locator('.w').first().click();
-    await expect(c.locator('.selbar .btn.primary')).toContainText('Explain');
-    await expect(c.locator('.cuehint')).toHaveCount(0);
-    await expect(c.locator('.text')).not.toHaveClass(/cue/);
-    // tapping the same word again unmarks it (after a pause: two quick taps are a like)
-    await page.waitForTimeout(400);
-    await c.locator('.w').first().click();
-    await expect(c.locator('.selbar')).toHaveCount(0);
-    // two neighbouring words tapped quickly make a phrase, not a like
-    await c.locator('.w', { hasText: /^servant/ }).click();
-    await c.locator('.w', { hasText: /^of/ }).first().click();
-    await expect(c.locator('.selbar .btn.primary')).toContainText('servant of');
-    await expect(c.locator('.rail .like')).toHaveAttribute('aria-pressed', 'false');
-    // a double tap on one word still likes the verse and leaves the phrase as it was
-    await c.locator('.w', { hasText: /^Paul/ }).dblclick();
-    await expect(c.locator('.rail .like')).toHaveAttribute('aria-pressed', 'true');
-    await expect(c.locator('.selbar .btn.primary')).toContainText('servant of');
-  });
-
   test('Explain on circled words asks about those words', async ({ page }) => {
     let selection = '';
     await page.route('https://ai.example.test/ask', async (route) => {
@@ -141,6 +119,7 @@ test.describe('study page', () => {
     });
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
+    await c.locator('.rail .ai').click();
     await c.locator('.w', { hasText: /^faith/ }).click();
     await page.locator('.selbar .btn.primary').click();
     await expect(page.locator('.page .explain .reply')).toHaveText('explained');
