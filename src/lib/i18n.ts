@@ -180,7 +180,7 @@ const STRINGS = {
   aiSection: { ta: 'விளக்கம் (AI)', en: 'Explain (AI)' },
   aiEndpoint: { ta: 'AI சேவை URL', en: 'AI service URL' },
   aiKey: { ta: 'AI சாவி', en: 'AI key' },
-  aiHint: { ta: 'AI உதவியாளரை பின்னர் இணைக்கலாம். இப்போது விளக்கம் unfoldingWord குறிப்புகளிலிருந்து வருகிறது.', en: 'An AI assistant can be connected later. For now, explanations come from the unfoldingWord notes.' },
+  aiHint: { ta: 'நீங்கள் கேட்கும் கேள்விகளுக்கு unfoldingWord-இன் BT Servant பதில் அளிக்கிறது; உங்கள் கேள்வி, வசனம், அதன் மூலமொழிச் சொற்கள் மட்டுமே அனுப்பப்படும். வேறு AI சேவையைப் பயன்படுத்த அதன் URL-ஐ இங்கே இடவும்.', en: "Questions you ask are answered by unfoldingWord's BT Servant; only your question, the verse and its original words are sent. To use another AI service, enter its URL here." },
   aiNotSet: { ta: 'அமைப்புகளில் AI சேவையை இணைக்கவும்', en: 'Connect an AI service in Settings' },
   ask: { ta: 'கேள்', en: 'Ask' },
   askPlaceholder: { ta: 'இந்த வசனம் பற்றிக் கேளுங்கள்…', en: 'Ask about this verse…' },

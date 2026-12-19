@@ -357,8 +357,8 @@
     };
   }
 
-  /** The reader's AI service, or while developing the local BT Servant proxy. */
-  const aiEndpoint = $derived(app.settings.aiEndpoint.trim() || __DEV_AI_ENDPOINT__);
+  /** The reader's AI service, else the local BT Servant proxy (development) or the site's BT Servant worker. */
+  const aiEndpoint = $derived(app.settings.aiEndpoint.trim() || __DEV_AI_ENDPOINT__ || (import.meta.env.VITE_AI_ENDPOINT ?? '').trim());
 
   async function askAi(message: string, r: Ref, v: Verse, sel: Selection | null): Promise<string> {
     try {

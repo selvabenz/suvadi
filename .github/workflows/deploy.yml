@@ -55,6 +55,8 @@ jobs:
           # Crossway ESV API key (repository secret). Empty when the secret is
           # not set: readers then paste their own key in Settings.
           VITE_ESV_API_KEY: ${{ secrets.VITE_ESV_API_KEY }}
+          # Explain: the BT Servant worker (worker/). Public URL, not a secret.
+          VITE_AI_ENDPOINT: https://suvadi-explain.suvadi.workers.dev/
         run: |
           npm run build
           # GitHub Pages must serve dist/ as-is: no Jekyll processing.

@@ -1,0 +1,21 @@
+# Suvadi Explain: Cloudflare Worker in front of BT Servant (see worker/README.md).
+name = "suvadi-explain"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# The pages allowed to ask (GitHub Pages site, local dev and preview servers).
+ALLOWED_ORIGINS = "https://selvabenz.github.io,http://localhost:5173,http://localhost:4173"
+
+# At most 10 questions a minute from one IP address.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[observability]
+enabled = true
