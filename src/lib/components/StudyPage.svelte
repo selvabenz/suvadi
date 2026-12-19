@@ -256,6 +256,13 @@
     onToast?.(t(lang, ok ? 'copied' : 'copyFailed'));
   }
 
+  /** My note > Copy: the verse, its reference and the note, as they are shared. */
+  async function copyWithNote(n: string) {
+    const base = verse.text ? `${verse.text}\n— ${title} (${manifest.abbr})` : '';
+    const ok = await copyText([base, n].filter(Boolean).join('\n\n'));
+    onToast?.(t(lang, ok ? 'copied' : 'copyFailed'));
+  }
+
   function close() {
     // Escape and the backdrop close the sheet: keep what was typed.
     if (draft !== undefined && draft.trim() !== note.trim()) onSaveNote(draft);
@@ -326,7 +333,7 @@
       <button class="pill artback" onclick={() => (article = null)}><Icon name="chevron-left" size={16} /> {t(lang, 'back')}</button>
       <HelpArticle kind={article.kind} id={article.id} {lang} {twTitle} onOpen={openArticle} />
     {:else if active === 'notes'}
-      <NotesTab initial={note} {lang} autofocus={section === 'notes'} onSave={onSaveNote} {onShare} {onWhatsApp} bind:draft />
+      <NotesTab initial={note} {lang} autofocus={section === 'notes'} onSave={onSaveNote} {onShare} {onWhatsApp} onCopy={copyWithNote} verseText={verse.text} refLabel={`${title} (${manifest.abbr})`} bind:draft />
     {:else if active === 'footnotes'}
       <FootnotesTab {verse} {lang} textLang={manifest.lang} {onToast} />
     {:else if active === 'xrefs'}

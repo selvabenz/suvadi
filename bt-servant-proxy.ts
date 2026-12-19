@@ -7,7 +7,7 @@
 // deployed site uses the Cloudflare Worker in worker/ instead.
 
 import type { Plugin } from 'vite';
-import { askBts, BtsError, type SuvadiAsk } from './src/lib/bts.ts';
+import { askBts, BtsError, readerKey, type SuvadiAsk } from './src/lib/bts.ts';
 
 export function btServantProxy(opts: { key: string; route: string }): Plugin {
   return {
@@ -21,6 +21,8 @@ export function btServantProxy(opts: { key: string; route: string }): Plugin {
           res.end(JSON.stringify(body));
         };
         if (req.method !== 'POST') return send(405, { error: 'POST only' });
+        // a key the reader typed in Settings is used in place of .env.local's
+        const own = readerKey(req.headers.authorization);
         let ask: SuvadiAsk;
         try {
           const chunks: Buffer[] = [];
@@ -30,9 +32,10 @@ export function btServantProxy(opts: { key: string; route: string }): Plugin {
           return send(400, { error: 'body is not JSON' });
         }
         try {
-          send(200, { reply: await askBts(opts.key, ask) });
+          send(200, { reply: await askBts(own || opts.key, ask) });
         } catch (e) {
-          const status = e instanceof BtsError ? e.status : 500;
+          let status = e instanceof BtsError ? e.status : 500;
+          if (status === 401 && !own) status = 502;
           server.config.logger.warn(`[bt-servant] ${(e as Error).message}`);
           send(status, { error: (e as Error).message });
         }

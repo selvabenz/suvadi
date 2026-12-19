@@ -1,6 +1,7 @@
 // Talking to unfoldingWord's BT Servant on the server side: shared by the dev
 // proxy (bt-servant-proxy.ts) and the Cloudflare Worker (worker/src/index.ts).
-// Never imported by the app itself: the key must stay off readers' devices.
+// Never imported by the app itself: the site's key must stay off readers'
+// devices. A reader may send a key of their own (Settings), used instead.
 //
 // BT Servant API (bt-servant-engine, POST /api/v1/chat):
 //   Authorization: Bearer bts_...
@@ -49,6 +50,16 @@ export function btsUserId(reader: unknown): string {
   return typeof reader === 'string' && /^[a-z0-9-]{8,64}$/i.test(reader) ? `suvadi-${reader}` : `suvadi-anon-${crypto.randomUUID()}`;
 }
 
+/**
+ * A reader's own BT Servant key, from the Authorization header the app sends
+ * when one is typed in Settings; '' when there is none or it does not look
+ * like a key. It is used for that reader's questions in place of the site's.
+ */
+export function readerKey(authorization: string | null | undefined): string {
+  const m = /^Bearer\s+([\w.~+/=-]{8,256})$/i.exec((authorization ?? '').trim());
+  return m ? m[1] : '';
+}
+
 export class BtsError extends Error {
   constructor(public status: number, msg: string) {
     super(msg);
@@ -70,7 +81,8 @@ export async function askBts(key: string, ask: SuvadiAsk): Promise<string> {
     throw new BtsError(504, 'BT Servant unreachable');
   }
   const data = (await r.json().catch(() => ({}))) as { responses?: unknown; error?: string };
-  if (!r.ok) throw new BtsError(502, `BT Servant HTTP ${r.status}${data.error ? `: ${data.error}` : ''}`);
+  if (r.status === 401 || r.status === 403) throw new BtsError(401, `BT Servant did not accept the key (HTTP ${r.status})`);
+  if (!r.ok) throw new BtsError(502,`BT Servant HTTP ${r.status}${data.error ? `: ${data.error}` : ''}`);
   const parts = Array.isArray(data.responses) ? data.responses.filter((x): x is string => typeof x === 'string') : [];
   const reply = plainReply(parts.join('\n\n'));
   if (!reply) throw new BtsError(502, 'BT Servant sent no text');

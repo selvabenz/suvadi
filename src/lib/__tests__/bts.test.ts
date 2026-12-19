@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { btsMessage, btsUserId, plainReply } from '../bts';
+import { btsMessage, btsUserId, plainReply, readerKey } from '../bts';
 
 describe('BT Servant helpers', () => {
   it('puts the verse, the circled words and the question in one message', () => {
@@ -20,5 +20,14 @@ describe('BT Servant helpers', () => {
     expect(btsUserId('0f8e2c1a-1234-4abc-9def-0123456789ab')).toBe('suvadi-0f8e2c1a-1234-4abc-9def-0123456789ab');
     expect(btsUserId('../admin')).toMatch(/^suvadi-anon-/);
     expect(btsUserId(undefined)).toMatch(/^suvadi-anon-/);
+  });
+
+  it("reads a reader's own key from the Authorization header", () => {
+    expect(readerKey('Bearer bts_abc123DEF456')).toBe('bts_abc123DEF456');
+    expect(readerKey(' bearer  bts_abc123DEF456 ')).toBe('bts_abc123DEF456');
+    expect(readerKey(null)).toBe('');
+    expect(readerKey('Bearer short')).toBe('');
+    expect(readerKey('Bearer bts_abc 123\r\nX-Evil: 1')).toBe('');
+    expect(readerKey('Basic dXNlcjpwYXNz')).toBe('');
   });
 });

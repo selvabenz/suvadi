@@ -9,7 +9,8 @@
   import { t } from './lib/i18n';
   import { ESV_ID, EsvError, esvKey, setEsvKey } from './lib/esv';
   import Icon from './lib/components/Icon.svelte';
-  import { app } from './lib/state.svelte';
+  import { app, TOUR_STOPS, type TourStop } from './lib/state.svelte';
+  import Tour from './lib/components/Tour.svelte';
   import Feed from './lib/components/Feed.svelte';
   import Picker from './lib/components/Picker.svelte';
   import StudyPage from './lib/components/StudyPage.svelte';
@@ -55,6 +56,11 @@
   let lastView: View = 'read';
   let pushedTv = false; // the app added the #tv history entry (so Back can remove it)
   let offlineReady = $state(false);
+  // The app tour: all its stops on first use (and from Settings), or, once, a
+  // reminder of the features the reader has not used yet.
+  type TourKind = 'scroll' | TourStop;
+  const TOUR_ALL: TourKind[] = ['scroll', ...TOUR_STOPS];
+  let tour = $state<{ stops: TourKind[]; remind: boolean } | null>(null);
   let loadedFor = DEFAULT_TRANSLATION;   // the translation `manifest` was loaded for
 
   const lang = $derived(app.settings.lang);
@@ -107,6 +113,13 @@
         tvFromTap = false;
         lastView = 'read';
         view = 'tv';
+      }
+      if (view !== 'tv') {
+        if (!app.tour.seen) tour = { stops: TOUR_ALL, remind: false };
+        else {
+          const unused = app.takeReminder();
+          if (unused.length) tour = { stops: unused, remind: true };
+        }
       }
       // a refresh should reopen the reader, not replay the link
       if (location.search) history.replaceState(null, '', location.pathname + (view === 'tv' ? '#tv' : ''));
@@ -178,13 +191,14 @@
   }
 
   function step(dir: 1 | -1) {
+    app.used('swipe');
     const next = dir === 1 ? nextChapter(books, current.book, current.ch) : prevChapter(books, current.book, current.ch);
     if (next) navigate({ book: next.book, ch: next.ch, v: 1 });
   }
 
   // Desktop: the arrow keys change chapter like a swipe.
   function onKey(e: KeyboardEvent) {
-    if (view !== 'read' || picker || study || tvSheet || trSheet) return;
+    if (view !== 'read' || picker || study || tvSheet || trSheet || tour) return;
     if ((e.target as HTMLElement).closest('input, textarea')) return;
     if (e.key === 'ArrowRight') step(1);
     else if (e.key === 'ArrowLeft') step(-1);
@@ -249,6 +263,7 @@
 
   /** Two-finger tap on the feed: the verse on screen goes to WhatsApp (app or web). */
   function whatsapp() {
+    app.used('two');
     const ch = book?.chapters.find((c) => c.n === current.ch);
     const v = ch?.verses.find((x) => x.n === current.v) ?? ch?.verses.find((x) => x.n <= current.v && (x.end ?? x.n) >= current.v);
     if (!v) return;
@@ -371,8 +386,22 @@
       }, 90000);
     } catch (e) {
       const kind = e instanceof AiError ? e.kind : 'network';
-      throw new Error(t(lang, kind === 'noendpoint' ? 'aiNotSet' : kind === 'bad' ? 'aiBadReply' : 'aiFailed'));
+      throw new Error(t(lang, kind === 'noendpoint' ? 'aiNotSet' : kind === 'auth' ? 'aiKeyRejected' : kind === 'bad' ? 'aiBadReply' : 'aiFailed'));
     }
+  }
+
+  function closeTour() {
+    app.tourSeen();
+    tour = null;
+  }
+  function replayTour() {
+    view = 'read';
+    tour = { stops: TOUR_ALL, remind: false };
+  }
+  /** The bottom bar: Plan, Saved and Search are a tour stop. */
+  function go(v: View) {
+    if (v === 'plan' || v === 'saved' || v === 'search') app.used('nav');
+    view = v;
   }
 
   function retry() {
@@ -411,21 +440,21 @@
           onNavigate={navigate}
           onStep={step}
           onWhatsApp={whatsapp}
-          onStudy={(r, v, section) => (study = { r, v, section })}
-          onBookmark={(r) => app.toggleBookmark(r)}
-          onLike={(r) => app.toggleLike(r)}
-          onNote={(r, v) => (study = { r, v, section: 'notes' })}
-          onShare={(r, v) => share(r, v)}
-          onExplain={(r, v, focus) => (study = { r, v, section: 'explain', focus })}
+          onStudy={(r, v, section) => { app.used('long'); study = { r, v, section }; }}
+          onBookmark={(r) => { app.used('long'); app.toggleBookmark(r); }}
+          onLike={(r) => { app.used('double'); app.toggleLike(r); }}
+          onNote={(r, v) => { app.used('long'); study = { r, v, section: 'notes' }; }}
+          onShare={(r, v) => { app.used('long'); share(r, v); }}
+          onExplain={(r, v, focus) => { app.used('ai'); study = { r, v, section: 'explain', focus }; }}
           onTv={openTvSheet}
         />
         <header class="top">
           <div class="pills">
             <button class="pill nav" onclick={() => step(-1)} aria-label={t(lang, 'prevChapter')} title={t(lang, 'prevChapter')}><Icon name="chevron-left" size={18} /></button>
-            <button class="pill tr" onclick={() => (trSheet = true)} aria-haspopup="dialog" aria-label={t(lang, 'translation')} title={t(lang, 'translation')} lang={manifest.lang}>{pillLabel}<Icon name="chevron-down" size={14} /></button>
+            <button class="pill tr" onclick={() => { app.used('pills'); trSheet = true; }} aria-haspopup="dialog" aria-label={t(lang, 'translation')} title={t(lang, 'translation')} lang={manifest.lang}>{pillLabel}<Icon name="chevron-down" size={14} /></button>
           </div>
           <div class="pills">
-            <button class="pill title" onclick={() => (picker = true)} aria-label={currentLabel}>
+            <button class="pill title" onclick={() => { app.used('pills'); picker = true; }} aria-label={currentLabel}>
               <span>{chapterLabel} <span class="ch">{current.ch}</span></span>
               <Icon name="chevron-down" size={16} />
             </button>
@@ -459,13 +488,13 @@
     {:else if view === 'search'}
       <SearchView {books} {lang} {translation} index={bookIndex} onNavigate={navigate} />
     {:else if view === 'settings'}
-      <SettingsView {lang} {offlineReady} {translations} {manifest} onTvSheet={openTvSheet} />
+      <SettingsView {lang} {offlineReady} {translations} {manifest} onTvSheet={openTvSheet} onTour={replayTour} />
     {/if}
 
     {#if !study && view !== 'tv'}
       <nav class="bottom" aria-label="main">
         {#each NAV as n (n.view)}
-          <button class:on={view === n.view} onclick={() => (view = n.view)} aria-label={t(lang, n.label)} title={t(lang, n.label)} aria-current={view === n.view ? 'page' : undefined}>
+          <button class:on={view === n.view} onclick={() => go(n.view)} aria-label={t(lang, n.label)} title={t(lang, n.label)} aria-current={view === n.view ? 'page' : undefined}>
             <Icon name={n.icon} size={24} stroke={view === n.view ? 2 : 1.6} />
           </button>
         {/each}
@@ -520,6 +549,10 @@
         onToast={showToast}
       />
     {/if}
+  {/if}
+
+  {#if tour}
+    <Tour {lang} stops={tour.stops} remind={tour.remind} onClose={closeTour} />
   {/if}
 
   {#if toast}

@@ -58,6 +58,12 @@ describe('ask', () => {
     expect(JSON.parse(init.body as string).message).toBe('What is grace?');
   });
 
+  it("says so when the reader's own key is refused", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })));
+    await expect(ask('https://example.test', 'bts_wrong', req)).rejects.toMatchObject({ kind: 'auth' });
+    await expect(ask('https://example.test', '', req)).rejects.toMatchObject({ kind: 'http' });
+  });
+
   it('reports HTTP errors and bad replies', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
     await expect(ask('https://example.test', '', req)).rejects.toBeInstanceOf(AiError);

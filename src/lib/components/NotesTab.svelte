@@ -4,7 +4,8 @@
   import Icon from './Icon.svelte';
 
   // The reader's own note on the verse: written here, saved on this device,
-  // and shareable with the verse (system share sheet or WhatsApp).
+  // and shareable with the verse: a preview of what will be sent, then
+  // WhatsApp, the phone's share menu, or the clipboard.
   let {
     initial,
     lang,
@@ -12,6 +13,9 @@
     onSave,
     onShare,
     onWhatsApp,
+    onCopy,
+    verseText = '',
+    refLabel = '',
     draft = $bindable(),
   }: {
     initial: string;
@@ -20,6 +24,10 @@
     onSave: (text: string) => void;
     onShare: (note: string) => void;
     onWhatsApp: (note: string) => void;
+    onCopy: (note: string) => void;
+    /** The verse and its reference ("John 3:16 (ULT)"), shown in the share preview. */
+    verseText?: string;
+    refLabel?: string;
     /** The text being edited; the page reads it to save on close. */
     draft?: string;
   } = $props();
@@ -63,24 +71,32 @@
   </div>
 </section>
 
-<div class="share">
-  <button
-    class="iconbtn big"
-    onclick={() => { save(); onShare(text.trim()); }}
-    aria-label={text.trim() ? t(lang, 'shareWithNote') : t(lang, 'share')}
-    title={text.trim() ? t(lang, 'shareWithNote') : t(lang, 'share')}
-  >
-    <Icon name="share" size={22} />
-  </button>
-  <button
-    class="iconbtn big wa"
-    onclick={() => { save(); onWhatsApp(text.trim()); }}
-    aria-label={t(lang, 'whatsapp')}
-    title={t(lang, 'whatsapp')}
-  >
-    <Icon name="whatsapp" size={24} />
-  </button>
-</div>
+<section class="sec">
+  <header class="label"><Icon name="share" size={15} /><span>{t(lang, 'share')}</span></header>
+  {#if verseText || text.trim()}
+    <div class="preview">
+      {#if verseText}
+        <p class="pv">{verseText}</p>
+        <p class="pr">— {refLabel}</p>
+      {/if}
+      {#if text.trim()}<p class="pn" class:only={!verseText}>{text.trim()}</p>{/if}
+    </div>
+  {/if}
+  <div class="share">
+    <button class="act wa" onclick={() => { save(); onWhatsApp(text.trim()); }} title={t(lang, 'whatsapp')}>
+      <span class="circle"><Icon name="whatsapp" size={27} stroke={1.6} /></span>
+      <span class="al">WhatsApp</span>
+    </button>
+    <button class="act sh" onclick={() => { save(); onShare(text.trim()); }} title={text.trim() ? t(lang, 'shareWithNote') : t(lang, 'share')}>
+      <span class="circle"><Icon name="share" size={24} /></span>
+      <span class="al">{t(lang, 'share')}</span>
+    </button>
+    <button class="act cp" onclick={() => { save(); onCopy(text.trim()); }}>
+      <span class="circle"><Icon name="copy" size={24} /></span>
+      <span class="al">{t(lang, 'copy')}</span>
+    </button>
+  </div>
+</section>
 
 <style>
   .sec { margin: 0 0 18px; }
@@ -100,7 +116,16 @@
   .note:focus-within { border-color: var(--accent); }
   .bar { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; }
   .hint { flex: 1; font-size: 12px; }
-  .share { display: flex; justify-content: center; gap: 18px; margin: 4px 0 12px; }
-  .wa { background: #25d366; color: #fff; border-color: transparent; }
-  .wa:active, .wa:hover { background: #1fb457; color: #fff; }
+  .preview { position: relative; padding: 14px 16px 14px 22px; background: var(--accent-soft); border-radius: var(--r-card); font-size: 14px; line-height: 1.55; }
+  .preview::before { content: ''; position: absolute; left: 9px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.85; }
+  .preview p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pv { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+  .pr { margin-top: 2px !important; font-size: 13px; color: var(--fg-muted); }
+  .pn:not(.only) { margin-top: 10px !important; padding-top: 10px; border-top: 1px dashed var(--line); }
+  /* three equal outlined circles, each with its name under it */
+  .share { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0 12px; }
+  .act { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .circle { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-elev); color: var(--fg); border: 1.5px solid var(--line); box-shadow: var(--card-shadow); transition: transform 0.12s; }
+  .act:active .circle { transform: scale(0.92); background: var(--accent-soft); }
+  .al { font-size: 12px; color: var(--fg-muted); }
 </style>

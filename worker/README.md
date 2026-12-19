@@ -31,6 +31,19 @@ The app picks the endpoint in this order (`aiEndpoint` in `src/App.svelte`):
 
 If none is set, the Explain box shows "Connect an AI service in Settings".
 
+## A reader's own key
+
+Settings > Explain has an optional field, **Your BT Servant API key**. A key
+typed there is stored on that device only and sent to the endpoint as
+`Authorization: Bearer <key>`. The Worker (and the dev proxy) then ask BT
+Servant with the reader's key instead of the site's (`readerKey` in
+`src/lib/bts.ts`). The key still travels through the Worker, because BT Servant
+does not accept calls from web pages; the Worker does not store or log it.
+
+If BT Servant refuses the reader's key, the Worker answers 401 and the Explain
+box shows "The API key was not accepted; check it in Settings". The rate limit
+applies whichever key is used.
+
 ## Why a Worker (and not like the ESV)
 
 The ESV key is built into the site and the browser calls Crossway directly.
@@ -81,6 +94,7 @@ Responses:
 | 200 `{ reply }` | BT Servant answered |
 | 204 | the browser's CORS pre-flight (`OPTIONS`) |
 | 400 | empty question or body is not JSON |
+| 401 | BT Servant refused the reader's own key |
 | 403 | the request did not come from an allowed page |
 | 413 | request too large |
 | 429 | more than 10 questions a minute from one IP address |

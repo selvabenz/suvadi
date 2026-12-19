@@ -1,12 +1,14 @@
 // Suvadi Explain: a Cloudflare Worker between the website and unfoldingWord's
 // BT Servant. It holds the BT Servant key as a secret (never sent to readers),
 // answers only Suvadi's own pages, and limits how often one visitor can ask.
+// A reader who typed a BT Servant key of their own in Settings sends it as
+// "Authorization: Bearer ..."; it is then used instead of the site's key.
 //
 //   POST /   { message, reader, verse, context }  ->  { reply }
 //
 // Deploy: see worker/README.md.
 
-import { askBts, BtsError, type SuvadiAsk } from '../../src/lib/bts.ts';
+import { askBts, BtsError, readerKey, type SuvadiAsk } from '../../src/lib/bts.ts';
 
 interface RateLimit {
   limit(opts: { key: string }): Promise<{ success: boolean }>;
@@ -25,7 +27,7 @@ function corsHeaders(origin: string): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -44,7 +46,10 @@ export default {
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return json(405, { error: 'POST only' }, cors);
-    if (!env.BTSERVANT_API_KEY) return json(500, { error: 'not configured' }, cors);
+    // a reader's own key (Settings > Explain) is used in place of the site's
+    const own = readerKey(request.headers.get('Authorization'));
+    const key = own || env.BTSERVANT_API_KEY;
+    if (!key) return json(500, { error: 'not configured' }, cors);
 
     if (env.LIMITER) {
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
@@ -62,11 +67,13 @@ export default {
     }
 
     try {
-      return json(200, { reply: await askBts(env.BTSERVANT_API_KEY, ask) }, cors);
+      return json(200, { reply: await askBts(key, ask) }, cors);
     } catch (e) {
-      const status = e instanceof BtsError ? e.status : 500;
-      console.warn(`[bt-servant] ${(e as Error).message}`);
-      return json(status, { error: status === 400 ? (e as Error).message : 'BT Servant did not answer' }, cors);
+      let status = e instanceof BtsError ? e.status : 500;
+      console.warn(`[bt-servant] ${own ? "(reader's key) " : ''}${(e as Error).message}`);
+      // 401 tells a reader their own key was refused; the site's key failing is a server fault
+      if (status === 401 && !own) status = 502;
+      return json(status, { error: status === 400 ? (e as Error).message : status === 401 ? 'key not accepted' : 'BT Servant did not answer' }, cors);
     }
   },
 };

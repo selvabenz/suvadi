@@ -29,12 +29,14 @@
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     footnote: 'M6 4.5h8l4 4v11H6zM14 4.5v4h4M9 13h6M9 16.5h4',
     close: 'M6 6l12 12M18 6 6 18',
-    share: 'M12 3.5v11.5M8 7.5l4-4 4 4M6.5 11.5H5.5v8h13v-8h-1',
-    whatsapp: 'M4.5 12a7.5 7.5 0 1 1 3.4 6.3L4.5 19.5l1.1-3.3A7.4 7.4 0 0 1 4.5 12zM9.4 9.3c.2-.5.6-.7 1-.5l.9 1.3c.2.3.1.6-.1.8l-.4.5c.6 1.1 1.4 1.9 2.5 2.5l.5-.4c.2-.2.5-.3.8-.1l1.3.9c.2.4 0 .8-.5 1-1 .5-2.3.2-3.9-1.4s-2.6-3.6-2.1-4.6z',
+    // three joined dots: the share symbol Android phones use
+    share: 'M17.5 3a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM6.5 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM17.5 16a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8.9 13.4l6.2 3.7M15.1 6.900l-6.200 3.700',
+    // a speech bubble; its handset is drawn filled (SOLID below)
+    whatsapp: 'M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.4-1.2A8.5 8.5 0 1 0 12 3.5z',
     tv: 'M3.5 6h17v11h-17zM8.5 20h7M12 17v3',
     cast: 'M3.5 17.5a3 3 0 0 1 3 3M3.5 13.5a7 7 0 0 1 7 7M3.5 9.5a11 11 0 0 1 11 11M3.5 6.5v-1h17v14h-6',
     qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
-    copy: 'M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4',
+    copy: 'M11 8.5h7.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2v-7.500a2 2 0 0 1 2-2zM5.5 15.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2H13a2 2 0 0 1 2 2',
     check: 'M5 12.5l4.5 4.5L19 7',
     'arrows-h': 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
     fingers: 'M9 4.5v9M15 4.5v9M6 13.5a6 6 0 0 0 12 0',
@@ -48,6 +50,13 @@
     'chevron-down': 'M6 9.5l6 6 6-6',
   };
   const FILLABLE = new Set(['heart', 'bookmark', 'note']);
+  // A small solid part drawn inside the outline (the handset in the WhatsApp bubble).
+  const SOLID: Record<string, { d: string; transform: string }> = {
+    whatsapp: {
+      d: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+      transform: 'translate(7.7 7.7) scale(0.36)',
+    },
+  };
 </script>
 
 <svg
@@ -63,6 +72,7 @@
   aria-hidden="true"
 >
   <path d={PATHS[name] ?? ''} />
+  {#if SOLID[name]}<path d={SOLID[name].d} transform={SOLID[name].transform} fill="currentColor" stroke="none" />{/if}
 </svg>
 
 <style>

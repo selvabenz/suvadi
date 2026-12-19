@@ -35,6 +35,19 @@ export interface Like { at: string }
 export interface Note { text: string; at: string }
 export interface PlanProgress { id: string; started: string; done: number[] }
 
+/** The tour stops the app can tell were used (the first stop, sliding to the next verse, cannot be missed). */
+export type TourStop = 'swipe' | 'pills' | 'double' | 'long' | 'ai' | 'two' | 'nav';
+export const TOUR_STOPS: TourStop[] = ['swipe', 'pills', 'double', 'long', 'ai', 'two', 'nav'];
+/** The one reminder of unused features comes on this day of use (days need not be in a row). */
+export const REMIND_ON_DAY = 3;
+
+export interface TourState {
+  seen: boolean;       // the first-use tour was finished or skipped
+  used: TourStop[];    // features the reader has used at least once
+  days: string[];      // the first few dates the app was opened on
+  reminded: boolean;   // the reminder was shown (or was not needed): never again
+}
+
 interface Persisted {
   settings: Settings;
   place: Ref;
@@ -45,10 +58,11 @@ interface Persisted {
   readDates: string[];
   history: Ref[];
   searches: string[];
+  tour: TourState;
 }
 
 const DEFAULTS: Persisted = {
-  settings: { lang: 'ta', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark' },
+  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark' },
   place: { book: 'JHN', ch: 1, v: 1 },
   bookmarks: {},
   likes: {},
@@ -57,6 +71,7 @@ const DEFAULTS: Persisted = {
   readDates: [],
   history: [],
   searches: [],
+  tour: { seen: false, used: [], days: [], reminded: false },
 };
 
 function load(): Persisted {
@@ -78,6 +93,8 @@ function load(): Persisted {
       ...structuredClone(DEFAULTS),
       ...parsed,
       settings: { ...DEFAULTS.settings, ...(parsed.settings ?? {}) },
+      // someone who used the app before the tour existed is not a first-time reader
+      tour: { ...structuredClone(DEFAULTS.tour), seen: true, ...(parsed.tour ?? {}) },
     };
   } catch {
     return structuredClone(DEFAULTS);
@@ -94,6 +111,7 @@ class AppState {
   readDates = $state<string[]>([]);
   history = $state<Ref[]>([]);
   searches = $state<string[]>([]);
+  tour = $state<TourState>(structuredClone(DEFAULTS.tour));
 
   constructor() {
     const p = load();
@@ -106,6 +124,8 @@ class AppState {
     this.readDates = p.readDates;
     this.history = p.history;
     this.searches = p.searches ?? [];
+    this.tour = p.tour;
+    this.markDay();
   }
 
   persist() {
@@ -120,6 +140,7 @@ class AppState {
         readDates: $state.snapshot(this.readDates),
         history: $state.snapshot(this.history),
         searches: $state.snapshot(this.searches),
+        tour: $state.snapshot(this.tour),
       };
       localStorage.setItem(KEY, JSON.stringify(data));
     } catch {
@@ -217,6 +238,40 @@ class AppState {
       : [...this.plan.done, day].sort((a, b) => a - b);
     this.plan = { ...this.plan, done };
     this.persist();
+  }
+
+  // ---- the app tour ----------------------------------------------------
+  /** When the app opens (as the state is read, before anything else can save): counts the days of use up to the reminder day. */
+  markDay() {
+    const today = localDateISO();
+    if (this.tour.days.includes(today) || this.tour.days.length >= REMIND_ON_DAY) return;
+    this.tour = { ...this.tour, days: [...this.tour.days, today] };
+    this.persist();
+  }
+
+  /** The reader used this feature: it will not be in the reminder. */
+  used(stop: TourStop) {
+    if (this.tour.used.includes(stop)) return;
+    this.tour = { ...this.tour, used: [...this.tour.used, stop] };
+    this.persist();
+  }
+
+  tourSeen() {
+    if (this.tour.seen) return;
+    this.tour = { ...this.tour, seen: true };
+    this.persist();
+  }
+
+  /**
+   * The features to remind the reader of, once: empty until the reminder day,
+   * and for ever after this has been called on or after that day.
+   */
+  takeReminder(): TourStop[] {
+    if (!this.tour.seen || this.tour.reminded || this.tour.days.length < REMIND_ON_DAY) return [];
+    const unused = TOUR_STOPS.filter((s) => !this.tour.used.includes(s));
+    this.tour = { ...this.tour, reminded: true };
+    this.persist();
+    return unused;
   }
 
   resetPlace() {

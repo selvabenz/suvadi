@@ -41,13 +41,22 @@ export function fitWords(node: HTMLElement) {
   ro.observe(node);
   const mo = new MutationObserver(schedule);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-font'] });
-  document.fonts?.ready.then(schedule).catch(() => {});
+  // A font that arrives after the first measure changes the words' width but
+  // nothing in the key (the Tamil part of a font loads only when Tamil text is
+  // first shown, e.g. under an English app language): measure again.
+  const fontsChanged = () => {
+    key = '';
+    schedule();
+  };
+  document.fonts?.addEventListener?.('loadingdone', fontsChanged);
+  document.fonts?.ready.then(fontsChanged).catch(() => {});
   schedule();
 
   return {
     destroy() {
       ro.disconnect();
       mo.disconnect();
+      document.fonts?.removeEventListener?.('loadingdone', fontsChanged);
       if (raf) cancelAnimationFrame(raf);
     },
   };

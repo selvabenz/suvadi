@@ -2,7 +2,8 @@
 // service URL set in Settings or else the site's default: a small proxy in
 // front of unfoldingWord's BT Servant that holds its own secret (worker/, or
 // bt-servant-proxy.ts in development). A key typed in Settings is stored on
-// this device only and sent as a Bearer token to that endpoint.
+// this device only and sent as a Bearer token to that endpoint; the proxy
+// then asks BT Servant with the reader's key instead of its own.
 //
 // Request:  POST <endpoint>  { message, reader, verse: { ref, text, translation }, context }
 //           (reader: a random id for this device, so the service can keep each
@@ -76,7 +77,8 @@ export function parseExplain(reply: string): ExplainParts | null {
 }
 
 export class AiError extends Error {
-  constructor(public kind: 'noendpoint' | 'network' | 'http' | 'bad', msg: string) {
+  /** 'auth': the service refused the key the reader typed in Settings. */
+  constructor(public kind: 'noendpoint' | 'network' | 'http' | 'auth' | 'bad', msg: string) {
     super(msg);
   }
 }
@@ -115,6 +117,7 @@ export async function ask(endpoint: string, key: string, req: AiRequest, timeout
   } finally {
     clearTimeout(timer);
   }
+  if ((res.status === 401 || res.status === 403) && key.trim()) throw new AiError('auth', `AI endpoint refused the key (HTTP ${res.status})`);
   if (!res.ok) throw new AiError('http', `AI endpoint HTTP ${res.status}`);
   let data: unknown;
   try {

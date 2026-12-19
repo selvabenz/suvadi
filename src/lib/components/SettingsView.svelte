@@ -6,6 +6,10 @@
   import Icon from './Icon.svelte';
   import Switch from './Switch.svelte';
   import Choice from './Choice.svelte';
+  import GestureDemo from './GestureDemo.svelte';
+  import type { ComponentProps } from 'svelte';
+
+  type Gesture = ComponentProps<typeof GestureDemo>['kind'];
 
   let {
     lang,
@@ -13,6 +17,7 @@
     translations,
     manifest,
     onTvSheet,
+    onTour,
   }: {
     lang: Lang;
     offlineReady: boolean;
@@ -20,6 +25,8 @@
     manifest: Manifest | null;
     /** open the "Show on a TV" sheet */
     onTvSheet?: () => void;
+    /** Replay the app tour. */
+    onTour?: () => void;
   } = $props();
 
   /** "Tamil IRV, 2026 edition, Bridge Connectivity Solutions, " — the licence follows as a link when it has a URL. */
@@ -56,10 +63,50 @@
   const esvUsable = $derived(hasBuildKey() || !!app.settings.esvKey);
   const version: string = __APP_VERSION__;
   const autoSteps = [0, 10, 15, 20, 30, 60];
+  const gestures: { kind: Gesture; key: StringKey }[] = [
+    { kind: 'double', key: 'gestureDouble' },
+    { kind: 'long', key: 'gestureLong' },
+    { kind: 'swipe', key: 'gestureSwipe' },
+    { kind: 'two', key: 'gestureTwoFinger' },
+    { kind: 'ai', key: 'gestureAi' },
+  ];
 </script>
 
 <div class="view settings">
   <h2>{t(lang, 'navSettings')}</h2>
+
+  <!-- Language -->
+  <section class="group">
+    <h3 class="label"><Icon name="globe" size={15} /> {t(lang, 'setLanguage')}</h3>
+    <div class="card rows">
+      <div class="row noicon block">
+        <div class="seg" role="radiogroup" aria-label={t(lang, 'language')}>
+          <button class:on={app.settings.lang === 'en'} role="radio" aria-checked={app.settings.lang === 'en'} onclick={() => app.update('lang', 'en')}>English</button>
+          <button class:on={app.settings.lang === 'ta'} role="radio" aria-checked={app.settings.lang === 'ta'} onclick={() => app.update('lang', 'ta')}>தமிழ்</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gestures: each with a small looping picture of the gesture -->
+  <section class="group">
+    <h3 class="label"><Icon name="fingers" size={15} /> {t(lang, 'gestures')}</h3>
+    <div class="card gestures">
+      {#each gestures as g (g.kind)}
+        <div class="grow">
+          <GestureDemo kind={g.kind} />
+          <span class="gt">{t(lang, g.key)}</span>
+        </div>
+      {/each}
+      {#if onTour}
+        <button class="row replay" onclick={onTour}>
+          <span class="lead"><Icon name="sparkle" size={20} /></span>
+          <span class="rl"><span>{t(lang, 'tourReplay')}</span><span class="sub">{t(lang, 'tourReplaySub')}</span></span>
+          <span class="trail"><Icon name="chevron-right" size={18} /></span>
+        </button>
+      {/if}
+    </div>
+  </section>
 
   <!-- Reading -->
   <section class="group">
@@ -156,19 +203,6 @@
     </div>
   </section>
 
-  <!-- Language -->
-  <section class="group">
-    <h3 class="label"><Icon name="globe" size={15} /> {t(lang, 'setLanguage')}</h3>
-    <div class="card rows">
-      <div class="row noicon block">
-        <div class="seg" role="radiogroup" aria-label={t(lang, 'language')}>
-          <button class:on={app.settings.lang === 'ta'} role="radio" aria-checked={app.settings.lang === 'ta'} onclick={() => app.update('lang', 'ta')}>தமிழ்</button>
-          <button class:on={app.settings.lang === 'en'} role="radio" aria-checked={app.settings.lang === 'en'} onclick={() => app.update('lang', 'en')}>English</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- TV -->
   {#if onTvSheet}
     <section class="group">
@@ -204,29 +238,16 @@
     <div class="card rows">
       <p class="row noicon block sub">{t(lang, 'aiHint')}</p>
       <label class="row noicon block field">
+        <span class="fl">{t(lang, 'aiKey')}</span>
+        <input type="password" autocomplete="off" spellcheck="false" placeholder="bts_…" value={app.settings.aiKey}
+          onchange={(e) => app.update('aiKey', (e.target as HTMLInputElement).value.trim())} />
+        <span class="sub">{t(lang, 'aiKeyHint')}</span>
+      </label>
+      <label class="row noicon block field">
         <span class="fl">{t(lang, 'aiEndpoint')}</span>
         <input type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" value={app.settings.aiEndpoint}
           onchange={(e) => app.update('aiEndpoint', (e.target as HTMLInputElement).value.trim())} />
       </label>
-      <label class="row noicon block field">
-        <span class="fl">{t(lang, 'aiKey')}</span>
-        <input type="password" autocomplete="off" spellcheck="false" value={app.settings.aiKey}
-          onchange={(e) => app.update('aiKey', (e.target as HTMLInputElement).value.trim())} />
-      </label>
-    </div>
-  </section>
-
-  <!-- Gestures -->
-  <section class="group">
-    <h3 class="label"><Icon name="fingers" size={15} /> {t(lang, 'gestures')}</h3>
-    <div class="card rows">
-      {#each [['heart', 'gestureDouble'], ['more', 'gestureLong'], ['arrows-h', 'gestureSwipe'], ['fingers', 'gestureTwoFinger'], ['sparkle', 'gestureAi']] as [icon, key]}
-        <div class="row">
-          <span class="lead"><Icon name={icon} size={20} /></span>
-          <span class="rl"><span class="gt">{t(lang, key as StringKey)}</span></span>
-          <span></span>
-        </div>
-      {/each}
     </div>
   </section>
 
@@ -341,6 +362,9 @@
   .sample { margin: 0; font-size: calc(21px * var(--font-scale)); line-height: var(--line-height, 1.45); text-align: var(--align, left); }
   p.row { margin: 0; }
   .about { font-size: 14px; line-height: 1.6; }
+  .grow { display: flex; align-items: center; gap: 14px; padding: 12px; }
+  .grow + .grow, .replay { border-top: 1px solid var(--line); }
+  .replay { width: 100%; text-align: left; border-radius: 0 0 var(--r-card) var(--r-card); }
   .gt { font-size: 14px; line-height: 1.45; }
   .attr { padding-left: 18px; margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--fg-muted); }
   .attr li { margin-bottom: 4px; }
