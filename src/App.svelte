@@ -5,7 +5,7 @@
   import { versesOf } from './lib/study';
   import type { BookIndex } from './lib/booknames';
   import { formatRef, nextChapter, prevChapter, refKey } from './lib/refs';
-  import { ask, AiError } from './lib/ai';
+  import { ask, AiError, inLanguage } from './lib/ai';
   import { t } from './lib/i18n';
   import { ESV_ID, EsvError, esvKey, setEsvKey } from './lib/esv';
   import Icon from './lib/components/Icon.svelte';
@@ -364,7 +364,8 @@
     try {
       const ctx = await aiContext(r, v);
       return await ask(aiEndpoint, app.settings.aiKey, {
-        message,
+        // answers come in the language of the Bible being read (Tamil for the Tamil IRV, Hindi for the Hindi IRV, ...)
+        message: inLanguage(message, manifest?.lang ?? lang),
         verse: { ref: formatRef(books, { book: r.book, ch: r.ch, v: v.n }, v.end), text: v.text, translation: manifest?.abbr ?? '' },
         context: { selection: sel?.text, ...ctx },
       }, 90000);

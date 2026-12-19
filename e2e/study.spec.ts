@@ -95,7 +95,7 @@ test.describe('study page', () => {
     const [, notes, words] = /notes:(\d+) words:(\d+)/.exec(await reply.innerText())!;
     expect(Number(notes)).toBeGreaterThan(0);
     expect(Number(words)).toBeGreaterThan(0);
-    expect(asked[0].message).toBe('Explain this verse simply.');
+    expect(asked[0].message).toBe('Explain this verse simply.\n\n(Please answer in English.)'); // the ULT is English
 
     await page.locator('.page .explain .deeper').click();
     const chat = page.locator('.chat[role=dialog]');
@@ -103,7 +103,7 @@ test.describe('study page', () => {
     await chat.locator('input').fill('What is faith here?');
     await chat.locator('button[type=submit]').click();
     await expect(chat.locator('.msg.me')).toHaveText('What is faith here?');
-    await expect(chat.locator('.msg').last()).toHaveText('follow-up:What is faith here?');
+    await expect(chat.locator('.msg').last()).toContainText('follow-up:What is faith here?');
 
     // Escape leaves the chat first, then the study page
     await page.keyboard.press('Escape');

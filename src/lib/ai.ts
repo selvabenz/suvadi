@@ -16,6 +16,22 @@ export interface AiRequest {
   context: { selection?: string; notes?: string[]; words?: string[] };
 }
 
+/** English name of a language code ("ta" -> "Tamil"), for telling the AI service which language to answer in. */
+export function languageName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
+    return name && name !== code ? name : '';
+  } catch {
+    return '';
+  }
+}
+
+/** The question, with a request to answer in the language of the Bible the reader has open. */
+export function inLanguage(message: string, code: string): string {
+  const name = languageName(code);
+  return name ? `${message}\n\n(Please answer in ${name}.)` : message;
+}
+
 export class AiError extends Error {
   constructor(public kind: 'noendpoint' | 'network' | 'http' | 'bad', msg: string) {
     super(msg);

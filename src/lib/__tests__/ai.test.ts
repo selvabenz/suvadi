@@ -1,9 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ask, AiError, type AiRequest } from '../ai';
+import { ask, AiError, inLanguage, languageName, type AiRequest } from '../ai';
 
 const req: AiRequest = { message: 'What is grace?', verse: { ref: 'John 1:14', text: '…', translation: 'ULT' }, context: {} };
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('inLanguage', () => {
+  it('names the language of the open Bible', () => {
+    expect(languageName('ta')).toBe('Tamil');
+    expect(languageName('hi')).toBe('Hindi');
+    expect(languageName('ml')).toBe('Malayalam');
+    expect(languageName('pa')).toBe('Punjabi');
+    expect(inLanguage('Explain this verse simply.', 'ta')).toBe('Explain this verse simply.\n\n(Please answer in Tamil.)');
+  });
+
+  it('leaves the question alone when the language is unknown', () => {
+    expect(inLanguage('Why?', '')).toBe('Why?');
+  });
+});
 
 describe('ask', () => {
   it('refuses without an endpoint', async () => {
