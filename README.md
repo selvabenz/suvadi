@@ -37,7 +37,7 @@ worker/                        Cloudflare Worker between Explain and BT Servant 
 bt-servant-proxy.ts            the same for npm run dev: /api/explain with the key from .env.local
 tools/build_data.py            USFM + OpenBible + STEP  ->  public/data/   (Python 3.12, stdlib only)
 tools/uw_study.py              unfoldingWord Translation Notes / Words / Academy  ->  public/data/
-tools/build_helps_lang.py      Hindi notes, and key terms in Hindi, Tamil, Malayalam and Punjabi  ->  public/data/helps/
+tools/build_helps_lang.py      Notes and key terms in Hindi, Tamil, Malayalam and Punjabi  ->  public/data/helps/
 tools/fetch_uw.py              one-time download of the unfoldingWord sources (ULT, tN, tWL, tW, tA)
 tools/migrate_data.py          one-time move of a pre-Suvadi data folder into the per-translation layout
 tools/tests/                   unit tests for the parser (python -m unittest discover -s tools/tests)

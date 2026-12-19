@@ -49,5 +49,26 @@ class ParseTwLocal(unittest.TestCase):
         self.assertEqual(bh.known_links(md, {"sin"}, {"figs-metaphor"}), "see [a](tw:sin), b and [c](ta:figs-metaphor), d")
 
 
+class OlderNotes(unittest.TestCase):
+    def test_a_passage_file_is_split_into_quote_and_note(self):
+        md = "#  பவுல் \n\n \"பவுலிடமிருந்து.\" ஒரு கடிதம்.\n#  விசுவாசத்தை நிறுவி \n\n தனி வாக்கியம்\nஅல்லது வேறு.\n"
+        self.assertEqual(
+            bh.parse_passage(md),
+            [("பவுல்", '"பவுலிடமிருந்து." ஒரு கடிதம்.'), ("விசுவாசத்தை நிறுவி", "தனி வாக்கியம்\nஅல்லது வேறு.")],
+        )
+
+    def test_a_note_goes_on_one_verse_only_when_its_quote_is_plainly_there(self):
+        verses = {1: "In the beginning God created the heavens", 2: "The earth was without form and empty", 3: "God said let there be light"}
+        self.assertEqual(bh.place("without form and empty", verses), [2])
+        self.assertEqual(bh.place("God", verses), [1, 2, 3])          # in more than one verse
+        self.assertEqual(bh.place("darkness over the deep", verses), [1, 2, 3])  # in none
+        self.assertEqual(bh.place("anything", {4: "one verse only"}), [4])
+
+    def test_links_broken_by_the_translation_tool_become_plain_text(self):
+        self.assertEqual(bh.old_note('see [John 3:16] (../ 03 / 16.md) and ""love"".'), 'see John 3:16 and "love".')
+        self.assertEqual(bh.old_note("emphasis. (See: rc: // en / ta / man / translate / figs-rquestion)"), "emphasis.")
+        self.assertEqual(bh.old_note("kept [x](rc://ml/ta/man/translate/figs-you)"), "kept [x](rc://ml/ta/man/translate/figs-you)")
+
+
 if __name__ == "__main__":
     unittest.main()

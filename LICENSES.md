@@ -88,14 +88,20 @@ CC BY-SA 4.0 and taken from https://git.door43.org:
   `hi_ta` (commit `63a00a283591a7f0e7b2bad52755331207f3d645`) and Translation
   Notes `hi_tn` (commit `2ea9c8e4aa870f9adf1f4f836a9ff9f99e9d6124`; the New
   Testament and seven Old Testament books);
-- Tamil, Malayalam and Punjabi Translation Words, by the Door43 World Missions
-  Community, organisation `Door43-Catalog`: `ta_tw` v8.1, `ml_tw` v8.2 and
-  `pa_tw` v8.1.
+- Tamil, Malayalam and Punjabi, by the Door43 World Missions Community,
+  organisation `Door43-Catalog`: Translation Words `ta_tw` v8.1, `ml_tw` v8.2
+  and `pa_tw` v8.1; Translation Notes of the New Testament `ta_tn` v2.1 and
+  `pa_tn` v2.1 (issued 2017) and `ml_tn` v14.2 (issued 2020). These notes are
+  older than the English ones and will be replaced, language by language, as
+  newer translations become available.
 
 Derived files: `public/data/helps/<language>/`, built by
 `tools/build_helps_lang.py`; `public/data/helps/index.json` records each
 source and the SHA-256 of its download. Changes made: Markdown and TSV
-converted to JSON; links rewritten to in-app links or plain text; the Bible
+converted to JSON; links rewritten to in-app links or plain text; the 2017
+Tamil and Punjabi notes, written for passages of two or three verses, placed
+on the one verse whose text holds the words they quote, or else on every verse
+of the passage; the Bible
 reference lists, Strong's numbers and "Examples from the Bible stories" of
 each Translation Words article replaced by those of the English article it
 translates; only articles that exist in the English set are kept. Where a

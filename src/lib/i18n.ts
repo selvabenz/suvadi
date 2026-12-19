@@ -183,11 +183,13 @@ const STRINGS = {
   twArticle: { ta: 'சொல் விளக்கம்', en: 'Word article' },
   taArticle: { ta: 'TA கட்டுரை', en: 'TA article' },
   altTranslation: { ta: 'மாற்று மொழிபெயர்ப்பு', en: 'Alternate translation' },
+  versesRange: { ta: 'வசனங்கள்', en: 'Verses' },
+  helpsLanguage: { ta: 'குறிப்புகளின் மொழி', en: 'Language of the notes' },
   otherNotes: { ta: 'இந்த வசனத்தின் பிற குறிப்புகள்', en: 'Other notes on this verse' },
   noAlignment: { ta: 'சொல் அளவிலான இணைப்பு ULT-இல் மட்டும் உண்டு', en: 'Word-level alignment exists only in the ULT' },
   lemma: { ta: 'மூலச்சொல்', en: 'Lemma' },
   morphology: { ta: 'இலக்கணம்', en: 'Morphology' },
-  attrUw: { ta: 'மொழிபெயர்ப்புக் குறிப்புகள், சொற்கள், அகாதமி: unfoldingWord®; இந்தி மொழிபெயர்ப்பு BCS; தமிழ், மலையாளம், பஞ்சாபி சொற்கள் Door43 World Missions Community. CC BY-SA 4.0.', en: 'Translation Notes, Words and Academy: unfoldingWord®; Hindi translation by BCS; Tamil, Malayalam and Punjabi Words by the Door43 World Missions Community. CC BY-SA 4.0.' },
+  attrUw: { ta: 'மொழிபெயர்ப்புக் குறிப்புகள், சொற்கள், அகாதமி: unfoldingWord®; இந்தி மொழிபெயர்ப்பு BCS; தமிழ், மலையாளம், பஞ்சாபி குறிப்புகளும் சொற்களும் Door43 World Missions Community. CC BY-SA 4.0.', en: 'Translation Notes, Words and Academy: unfoldingWord®; Hindi translation by BCS; Tamil, Malayalam and Punjabi Notes and Words by the Door43 World Missions Community. CC BY-SA 4.0.' },
   aiSection: { ta: 'விளக்கம் (AI)', en: 'Explain (AI)' },
   aiEndpoint: { ta: 'AI சேவை URL', en: 'AI service URL' },
   aiKey: { ta: 'உங்கள் BT Servant API சாவி (விரும்பினால்)', en: 'Your BT Servant API key (optional)' },
@@ -272,6 +274,12 @@ const STRINGS = {
 } as const;
 
 export type StringKey = keyof typeof STRINGS;
+
+/** A Bible language in its own name, for the switch between it and English. */
+const LANGUAGE_NAMES: Record<string, string> = { ta: 'தமிழ்', hi: 'हिन्दी', ml: 'മലയാളം', pa: 'ਪੰਜਾਬੀ', en: 'English' };
+export function languageName(code: string): string {
+  return LANGUAGE_NAMES[code] ?? code;
+}
 
 export function t(lang: Lang, key: StringKey): string {
   return STRINGS[key][lang] ?? STRINGS[key].ta;

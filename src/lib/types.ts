@@ -155,6 +155,8 @@ export interface TnNote {
   hld?: [number, number][];
   partial?: boolean;
   ref?: string;
+  /** "1-3": the note is on a passage, not one verse (older translated notes), and shows on each of its verses. */
+  range?: string;
 }
 /** Translation Words link: [origWords, occurrence, slug, category, strong, hl, hld]. */
 export type TwlRow = [string, number, string, 'kt' | 'names' | 'other', string, [number, number][], [number, number][]];

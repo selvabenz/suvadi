@@ -2,7 +2,7 @@
   import type { Lang, Ref, Selection, TaIndex, TnNote, TwIndex, TwlRow, Verse } from '../types';
   import { loadNotes, loadTwl } from '../data';
   import { overlaps, versesOf } from '../study';
-  import { t } from '../i18n';
+  import { languageName, t } from '../i18n';
   import Md from './Md.svelte';
   import SectionCard from './SectionCard.svelte';
 
@@ -14,6 +14,8 @@
     verse,
     lang,
     helpsLang = 'en',
+    bibleLang = 'en',
+    onHelpsEnglish,
     isOT,
     aligned,
     focus = null,
@@ -25,8 +27,11 @@
     r: Ref;
     verse: Verse;
     lang: Lang;
-    /** The language the notes are in where they are translated (the Bible's); the rest are English. */
+    /** The language the notes are in where they are translated (the Bible's, or English if chosen); the rest are English. */
     helpsLang?: string;
+    /** The language of the open Bible; when it is not English the reader can switch the helps to English. */
+    bibleLang?: string;
+    onHelpsEnglish?: (on: boolean) => void;
     isOT: boolean;
     /** verse.text is the ULT, so note spans point into it */
     aligned: boolean;
@@ -46,6 +51,7 @@
   $effect(() => {
     const ref = r;
     const vs = verse;
+    void helpsLang;   // the loaders read it; load again when it changes
     notes = null;
     links = null;
     failed = false;
@@ -103,6 +109,7 @@
       {#if n.title}<span class="tag">{t(lang, 'superscription')}</span>{/if}
     </div>
     <Md src={n.note} {lang} onLink={onOpen} />
+    {#if n.range}<span class="tag range" lang={lang}>{t(lang, 'versesRange')} {n.range.replace('-', '–')}</span>{/if}
     {#if n.ta}
       <button class="tag link" onclick={() => onOpen('ta', n.ta)}>{taIndex?.[n.ta]?.[0] ?? n.ta}</button>
     {/if}
@@ -114,6 +121,12 @@
 {:else if ordered === null}
   <p class="muted small">{t(lang, 'loading')}</p>
 {:else}
+  {#if bibleLang !== 'en' && onHelpsEnglish}
+    <div class="langs" role="radiogroup" aria-label={t(lang, 'helpsLanguage')}>
+      <button role="radio" aria-checked={helpsLang !== 'en'} class:on={helpsLang !== 'en'} lang={bibleLang} onclick={() => onHelpsEnglish(false)}>{languageName(bibleLang)}</button>
+      <button role="radio" aria-checked={helpsLang === 'en'} class:on={helpsLang === 'en'} lang="en" onclick={() => onHelpsEnglish(true)}>English</button>
+    </div>
+  {/if}
   {#if terms.length}
     <SectionCard icon="bulb" label={t(lang, 'twTitle')} tint="a" {lang}>
       <div class="terms">
@@ -159,6 +172,10 @@
   .qrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 8px; }
   .en { font-weight: 700; background: var(--mark); border-radius: 4px; padding: 0 5px; }
   .q { font-size: 17px; color: var(--fg-muted); unicode-bidi: isolate; }
+  .tag.range { display: inline-block; margin: 6px 6px 0 0; font-size: 12px; color: var(--fg-muted); }
+  .langs { display: flex; width: fit-content; margin: 0 4px 12px auto; padding: 3px; gap: 2px; border-radius: var(--r-pill); background: var(--bg-elev); box-shadow: 0 0 0 1px var(--line); }
+  .langs button { padding: 4px 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600; color: var(--fg-muted); }
+  .langs button.on { background: var(--accent-soft); color: var(--fg); }
   .tag.link { color: var(--fg); font-weight: 600; background: var(--accent-soft); padding: 3px 10px; font-size: 12px; }
   .more { display: block; width: 100%; text-align: left; color: var(--fg); font-weight: 600; padding: 12px 16px; font-size: 14px; border-top: 1px solid var(--line); }
   .note-attr { font-size: 12px; margin: -8px 4px 16px; }

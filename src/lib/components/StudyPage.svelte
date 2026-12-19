@@ -36,6 +36,8 @@
     focus = null,
     note,
     aiEnabled,
+    helpsEnglish = false,
+    onHelpsEnglish,
     onSaveNote,
     onShare,
     onWhatsApp,
@@ -55,6 +57,9 @@
     focus?: Selection | null;
     note: string;
     aiEnabled: boolean;
+    /** Read the notes and key terms in English, though the Bible's language has them. */
+    helpsEnglish?: boolean;
+    onHelpsEnglish?: (on: boolean) => void;
     onSaveNote: (text: string) => void;
     onShare: (note: string) => void;
     onWhatsApp: (note: string) => void;
@@ -102,6 +107,9 @@
   // Indexes for article titles and Strong's -> Translation Words, loaded once when needed.
   let twIndex = $state<TwIndex | null>(null);
   let taIndex = $state<TaIndex | null>(null);
+  // The language the helps are read in: the Bible's, or English when the reader chose it.
+  const helpsLang = $derived(helpsEnglish ? 'en' : manifest.lang);
+  let indexLang = '';   // the language twIndex and taIndex were loaded for
   // Strong's -> Translation Words articles for THIS verse, from its Words links
   // (exact per word; a Strong's number alone would match many articles).
   let strongToTw = $state<Map<string, string[]> | null>(null);
@@ -128,8 +136,11 @@
   });
   $effect(() => {
     if (!notesOn || (active !== 'helps' && active !== 'words' && !explaining && !article)) return;
-    if (!twIndex) loadTwIndex().then((x) => (twIndex = x)).catch(() => {});
-    if (!taIndex) loadTaIndex().then((x) => (taIndex = x)).catch(() => {});
+    const hl = helpsLang;
+    if (indexLang === hl) return;
+    indexLang = hl;
+    loadTwIndex().then((x) => { if (indexLang === hl) twIndex = x; }).catch(() => { if (indexLang === hl) indexLang = ''; });
+    loadTaIndex().then((x) => { if (indexLang === hl) taIndex = x; }).catch(() => { if (indexLang === hl) indexLang = ''; });
   });
   const twTitle = (slug: string) => twIndex?.[slug]?.[0] ?? slug;
 
@@ -341,7 +352,7 @@
     {:else if active === 'words'}
       <WordsTab {words} failed={wordsFailed} {isOT} {lang} twByStrong={notesOn ? strongToTw : null} {twTitle} onOpenTw={(slug) => openArticle('tw', slug)} {onToast} />
     {:else if active === 'helps'}
-      <HelpsTab {r} {verse} {lang} helpsLang={manifest.lang} {isOT} aligned={hasAlignment} focus={explaining ? focus : null} {twIndex} {taIndex} onOpen={openArticle} {onToast} />
+      <HelpsTab {r} {verse} {lang} {helpsLang} bibleLang={manifest.lang} {onHelpsEnglish} {isOT} aligned={hasAlignment} focus={explaining ? focus : null} {twIndex} {taIndex} onOpen={openArticle} {onToast} />
     {/if}
   </div>
 </div>

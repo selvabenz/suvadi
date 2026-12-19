@@ -38,7 +38,7 @@
   let translations = $state<TranslationInfo[]>([]);
   let manifest = $state<Manifest | null>(null);
   // Notes and key terms come in the language of the open Bible, where they exist (else English).
-  $effect.pre(() => setHelpsLang(manifest?.lang ?? 'en'));
+  $effect.pre(() => setHelpsLang(app.settings.helpsEnglish ? 'en' : manifest?.lang ?? 'en'));
   let loadError = $state(false);
   let view = $state<View>('read');
   let book = $state<Book | null>(null);
@@ -542,6 +542,8 @@
         focus={study.focus ?? null}
         note={app.notes[refKey(study.r)]?.text ?? ''}
         aiEnabled={!!aiEndpoint}
+        helpsEnglish={app.settings.helpsEnglish}
+        onHelpsEnglish={(on) => app.update('helpsEnglish', on)}
         onSaveNote={(text) => study && app.setNote(study.r, text)}
         onShare={(n) => study && share(study.r, study.v, n)}
         onWhatsApp={(n) => study && whatsappText(shareText(study.r, study.v, n))}

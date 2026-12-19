@@ -28,6 +28,7 @@ export interface Settings {
   aiKey: string;
   tvAutoAdvance: number;  // TV mode: seconds per verse, 0 = off
   tvTheme: 'dark' | 'light';
+  helpsEnglish: boolean;  // notes and key terms in English even where the Bible's language has them
 }
 
 export interface Bookmark { at: string }
@@ -62,7 +63,7 @@ interface Persisted {
 }
 
 const DEFAULTS: Persisted = {
-  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark' },
+  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark', helpsEnglish: false },
   place: { book: 'JHN', ch: 1, v: 1 },
   bookmarks: {},
   likes: {},
