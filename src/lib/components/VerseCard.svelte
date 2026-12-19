@@ -369,16 +369,16 @@
     <p class="hint">{t(lang, 'selectHint')}</p>
     <div class="row">
       <button class="act primary go" onclick={explain} disabled={!selection}>
-        <Icon name="word" size={20} />
+        <Icon name="word" size={16} />
         <span>{selection ? `${t(lang, 'explain')} “${clip(selection.text)}”` : t(lang, 'explainWord')}</span>
       </button>
-      <button class="act x" onclick={exitSelect} aria-label={t(lang, 'exitSelect')} title={t(lang, 'exitSelect')}><Icon name="close" size={18} /></button>
+      <button class="act x" onclick={exitSelect} aria-label={t(lang, 'exitSelect')} title={t(lang, 'exitSelect')}><Icon name="close" size={16} /></button>
     </div>
   {:else}
     {#if circleHint}<p class="hint">{t(lang, 'circleHint')}</p>{/if}
     <div class="row">
-      <button class="act primary verse" onclick={explain}><Icon name="sparkle" size={20} /><span>{t(lang, 'explainVerseShort')}</span></button>
-      <button class="act word" onclick={pickWord}><Icon name="word" size={20} /><span>{t(lang, 'explainWord')}</span></button>
+      <button class="act primary verse" onclick={explain}><Icon name="sparkle" size={16} /><span>{t(lang, 'explainVerseShort')}</span></button>
+      <button class="act word" onclick={pickWord}><Icon name="word" size={16} /><span>{t(lang, 'explainWord')}</span></button>
     </div>
   {/if}
 </div>
@@ -479,19 +479,21 @@
     pointer-events: none;
   }
   .pickchip {
-    height: 48px;
+    max-width: 340px;
+    margin: 0 auto;
+    height: 40px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0 6px 0 16px;
-    border-radius: 16px;
+    padding: 0 5px 0 14px;
+    border-radius: 999px;
     background: var(--bg-elev);
     box-shadow: var(--pill-shadow);
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 600;
   }
   .pickchip .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pickchip .undo { height: 36px; padding: 0 14px; border-radius: 12px; background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+  .pickchip .undo { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; background: var(--accent-soft); color: var(--fg); font-weight: 600; }
   .spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--fg); animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
@@ -549,7 +551,7 @@
   .rail {
     position: absolute;
     right: 8px;
-    bottom: calc(var(--nav-h) + var(--safe-bottom) + 76px);
+    bottom: calc(var(--nav-h) + var(--safe-bottom) + 62px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -584,27 +586,33 @@
   .text.red .w.wj { color: var(--wj); }
   .w.sel { background: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
   /* The two Explain buttons, under the verse and above the menu bar. */
-  .actions { flex: none; padding: 8px 0 2px; }
-  .actions .row { display: flex; gap: 10px; }
+  .actions { flex: none; padding: 8px 0 4px; }
+  .actions .row { display: flex; justify-content: center; gap: 8px; }
+  /* Small pills; the ::before gives each a finger-sized target all the same. */
   .act {
-    flex: 1;
+    position: relative;
     min-width: 0;
-    height: 48px;
+    height: 34px;
+    padding: 0 14px 0 11px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    border-radius: 16px;
+    gap: 6px;
+    border-radius: 999px;
     background: var(--bg-elev);
     color: var(--fg);
     box-shadow: var(--pill-shadow);
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 600;
+    transition: transform 120ms ease-out;
   }
+  .act::before { content: ''; position: absolute; inset: -6px -2px; }
+  .act:active { transform: scale(0.95); }
   .act span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .act.primary { background: var(--accent); color: var(--accent-fg); }
   .act:disabled { opacity: 0.45; }
-  .act.x { flex: none; width: 48px; }
+  .act.x { width: 34px; padding: 0; }
+  @media (prefers-reduced-motion: reduce) { .act { transition: none; } }
   .hint { text-align: center; font-size: 13px; color: var(--fg-muted); margin: 0 0 8px; }
 
   .burst {
