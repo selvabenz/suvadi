@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Lang, TranslationInfo } from '../types';
-  import { t } from '../i18n';
+  import { editionLabel, t } from '../i18n';
   import { ESV_ID } from '../esv';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
@@ -26,7 +26,7 @@
   } = $props();
 
   function credit(x: TranslationInfo): string {
-    return [x.publisher, x.licence?.name].filter(Boolean).join(' · ');
+    return [editionLabel(lang, x.edition), x.publisher, x.licence?.name].filter(Boolean).join(' · ');
   }
 </script>
 

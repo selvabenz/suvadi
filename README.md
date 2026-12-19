@@ -33,6 +33,8 @@ account, no server and no analytics.
 
 ```
 .github/workflows/deploy.yml   check + test + build on every push to main, publish dist/ to GitHub Pages
+worker/                        Cloudflare Worker between Explain and BT Servant (holds the key; own deploy, see worker/README.md)
+bt-servant-proxy.ts            the same for npm run dev: /api/explain with the key from .env.local
 tools/build_data.py            USFM + OpenBible + STEP  ->  public/data/   (Python 3.12, stdlib only)
 tools/uw_study.py              unfoldingWord Translation Notes / Words / Academy  ->  public/data/
 tools/fetch_uw.py              one-time download of the unfoldingWord sources (ULT, tN, tWL, tW, tA)
@@ -48,9 +50,9 @@ public/data/en-ult/align/      ULT word alignment per chapter: Hebrew/Greek toke
 public/data/tn/ twl/           Translation Notes and Words links per chapter, with ULT highlight spans, shared
 public/data/tw/ ta/            Translation Words articles (953) and the Academy articles notes cite, shared
 public/fonts/                  Meera Inimai (regular), OFL
-src/lib/                       data loading, reference parsing, verse layout, plan builder, i18n, state
+src/lib/                       data loading, reference parsing, verse layout, plan builder, i18n, state, BT Servant call (bts.ts)
 src/lib/components/            Feed, VerseCard, Picker, StudySheet (+ Tabs, NotesTab, FootnotesTab, XrefsTab, WordsTab, HelpsTab, HelpArticle, ExplainPanel, AskBox), PlanView, SavedView, SearchView, SettingsView
-src/lib/__tests__/             Vitest tests for refs, plan, layout, gestures, study helpers, Markdown-lite and the AI stub
+src/lib/__tests__/             Vitest tests for refs, plan, layout, gestures, study helpers, Markdown-lite, the AI client and BT Servant helpers
 ```
 
 ## Build and run
@@ -77,8 +79,16 @@ python -m unittest discover -s tools/tests -v
 
 `--usfm` defaults to the path above and the translation flags default to the
 Tamil IRV. Without `--xrefs` or `--step` the shared study files already in
-`public/data/` are kept; if there are none, those sections are hidden.
-Each `manifest.json` records the SHA-256 of every input file.
+`public/data/` are kept (with their provenance in the manifest); if there are
+none, those sections are hidden. Each `manifest.json` records the SHA-256 of
+every input file.
+
+`--edition 2026` tags a text with an edition, shown as "2026 பதிப்பு" /
+"2026 edition" in the Bible menu and in Settings → Credits. The Tamil IRV 2026
+edition was built from a copy of the 66 book files (`NNxxxIRVTam.SFM`) of the
+Paratext project `C:\My Paratext 9 Projects\IRVTam`: copy them out first rather
+than pointing `--usfm` at the project folder, which also holds UTF-16 backup
+`.sfm` files the build would try to read.
 
 ### The ULT and the unfoldingWord helps
 
@@ -134,14 +144,15 @@ terms.
 
 ## Explain with BT Servant
 
-Put `BTSERVANT_API_KEY=bts_…` in `.env.local` (no `VITE_` prefix, so it is never
-built into the site). `npm run dev` then serves a proxy at `<base>api/explain`
-(`bt-servant-proxy.ts`) that adds the key and forwards questions to
-unfoldingWord's BT Servant (`POST https://api.btservant.ai/api/v1/chat`), and
-the Explain box uses it when no AI service URL is set in Settings. Builds and
-the deployed site contain neither the key nor the route: the live site asks the
-Cloudflare Worker in `worker/` (`VITE_AI_ENDPOINT` in the deploy workflow),
-which holds the key as a secret. See `worker/README.md`.
+The Explain box answers questions with unfoldingWord's BT Servant. BT Servant
+does not accept calls from web pages and its key must stay secret, so the live
+site asks a Cloudflare Worker (`worker/`, https://suvadi-explain.suvadi.workers.dev/)
+that holds the key, and `npm run dev` uses a local proxy with
+`BTSERVANT_API_KEY` from `.env.local`. Neither the key nor the proxy is ever in
+a build. The Worker has its own deploy: pushing to `main` does not update it.
+
+How it works, what is sent, deploying, changing the key and troubleshooting:
+[worker/README.md](worker/README.md).
 
 ## Deploy
 

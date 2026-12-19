@@ -5,7 +5,8 @@
 </script>
 
 <script lang="ts">
-  import type { AlignChapter, AlignVerse, BookMeta, Lang, Manifest, Ref, Selection, StepWord, TaIndex, TwIndex, Verse } from '../types';
+  import { untrack } from 'svelte';
+  import type { AlignChapter, ChatMsg, AlignVerse, BookMeta, Lang, Manifest, Ref, Selection, StepWord, TaIndex, TwIndex, Verse } from '../types';
   import { hasAlignment as aligned, loadAlign, loadTaIndex, loadTwIndex, loadTwl, loadWords } from '../data';
   import { formatRef } from '../refs';
   import { overlaps, strongBase, versesOf } from '../study';
@@ -18,6 +19,7 @@
   import XrefsTab from './XrefsTab.svelte';
   import WordsTab from './WordsTab.svelte';
   import ExplainPanel from './ExplainPanel.svelte';
+  import ExplainChat from './ExplainChat.svelte';
   import HelpsTab from './HelpsTab.svelte';
   import HelpArticle from './HelpArticle.svelte';
   import Icon from './Icon.svelte';
@@ -130,6 +132,58 @@
   });
   const twTitle = (slug: string) => twIndex?.[slug]?.[0] ?? slug;
 
+  // Explain: ask the AI service as soon as the sheet opens (no typing needed);
+  // follow-ups go to the separate Dig deeper chat, which starts from this answer.
+  let explainBusy = $state(false);
+  let explainReply = $state('');
+  let explainError = $state('');
+  let chat = $state<ChatMsg[]>([]);
+  let chatOpen = $state(false);
+  let chatBusy = $state(false);
+  let asked = 0; // drops a reply that arrives after the reader moved to another verse
+
+  async function autoExplain() {
+    const id = ++asked;
+    explainBusy = true;
+    explainReply = '';
+    explainError = '';
+    chat = [];
+    chatOpen = false;
+    chatBusy = false;
+    const sel = focus;
+    try {
+      const reply = await onAsk(t(lang, sel ? 'autoExplainSel' : 'autoExplainVerse'), sel);
+      if (id === asked) explainReply = reply;
+    } catch (e) {
+      if (id === asked) explainError = e instanceof Error ? e.message : String(e);
+    } finally {
+      if (id === asked) explainBusy = false;
+    }
+  }
+  $effect(() => {
+    void [r.book, r.ch, verse.n, focus?.start, focus?.end];
+    if (explaining && aiEnabled) untrack(autoExplain);
+  });
+
+  function openChat() {
+    if (!chat.length) chat = [{ me: false, text: explainReply }];
+    chatOpen = true;
+  }
+
+  async function sendChat(message: string) {
+    const id = asked;
+    chat = [...chat, { me: true, text: message }];
+    chatBusy = true;
+    try {
+      const reply = await onAsk(message, focus);
+      if (id === asked) chat = [...chat, { me: false, text: reply }];
+    } catch (e) {
+      if (id === asked) chat = [...chat, { me: false, text: e instanceof Error ? e.message : String(e), error: true }];
+    } finally {
+      if (id === asked) chatBusy = false;
+    }
+  }
+
   // ULT only: the original-language words under the circled English words.
   let align = $state<AlignChapter | null>(null);
   $effect(() => {
@@ -216,9 +270,9 @@
   {/if}
 {/snippet}
 
-<svelte:window onkeydown={(e) => { if (e.key !== 'Escape') return; if (article) article = null; else close(); }} />
+<svelte:window onkeydown={(e) => { if (e.key !== 'Escape') return; if (chatOpen) chatOpen = false; else if (article) article = null; else close(); }} />
 
-<div class="page" role="dialog" aria-modal="true" aria-label={`${explaining ? t(lang, 'explain') : t(lang, 'study')} · ${title}`}>
+<div class="page" inert={chatOpen} role="dialog" aria-modal="true" aria-label={`${explaining ? t(lang, 'explain') : t(lang, 'study')} · ${title}`}>
   <header class="phead">
     <button class="pill back" onclick={close} aria-label={t(lang, 'back')}>
       <Icon name="chevron-left" size={18} /><span>{t(lang, 'back')}</span>
@@ -244,7 +298,11 @@
       textLang={manifest.lang}
       {hasAlignment}
       {aiEnabled}
-      onAsk={(m) => onAsk(m, focus)}
+      busy={explainBusy}
+      reply={explainReply}
+      error={explainError}
+      onRetry={autoExplain}
+      onDeeper={openChat}
       aligned={hasAlignment && alignedTokens?.length ? origWords : undefined}
     />
   {/if}
@@ -268,6 +326,11 @@
     {/if}
   </div>
 </div>
+
+
+{#if chatOpen}
+  <ExplainChat {title} {lang} messages={chat} busy={chatBusy} onSend={sendChat} onClose={() => (chatOpen = false)} />
+{/if}
 
 <style>
   .page {

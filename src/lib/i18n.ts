@@ -151,6 +151,7 @@ const STRINGS = {
   },
   attributions: { ta: 'நன்றி மற்றும் உரிமங்கள்', en: 'Credits and licences' },
   attrScripture: { ta: 'வேத வசனங்கள்', en: 'Scripture' },
+  edition: { ta: 'பதிப்பு', en: 'edition' },
   attrCode: { ta: 'செயலியின் மூலக் குறியீடு: GPL-3.0,', en: 'App source code: GPL-3.0,' },
   attrOpenBible: { ta: 'தொடர்புடைய வசனங்கள்: OpenBible.info Cross References, CC BY 4.0.', en: 'Related verses: OpenBible.info Cross References, CC BY 4.0.' },
   attrStep: { ta: 'மூல மொழிச் சொற்கள்: STEP Bible TAHOT & TAGNT (Tyndale House, Cambridge), CC BY 4.0.', en: 'Original-language words: STEP Bible TAHOT & TAGNT (Tyndale House, Cambridge), CC BY 4.0.' },
@@ -185,6 +186,12 @@ const STRINGS = {
   ask: { ta: 'கேள்', en: 'Ask' },
   askPlaceholder: { ta: 'இந்த வசனம் பற்றிக் கேளுங்கள்…', en: 'Ask about this verse…' },
   asking: { ta: 'கேட்கிறது…', en: 'Asking…' },
+  explaining: { ta: 'விளக்குகிறது…', en: 'Explaining…' },
+  autoExplainVerse: { ta: 'இந்த வசனத்தை எளிமையாக விளக்குங்கள்.', en: 'Explain this verse simply.' },
+  autoExplainSel: { ta: 'இந்த வசனத்தில் இந்தச் சொற்களின் பொருளை எளிமையாக விளக்குங்கள்.', en: 'Explain simply what these words mean in this verse.' },
+  digDeeper: { ta: 'ஆழமாக ஆராய்', en: 'Dig deeper' },
+  chatPlaceholder: { ta: 'இன்னும் கேளுங்கள்…', en: 'Ask a follow-up question…' },
+  chatIntro: { ta: 'இந்த வசனம் பற்றி எதை வேண்டுமானாலும் கேளுங்கள். முந்தைய பதில்களை நினைவில் கொண்டு பதில் வரும்.', en: 'Ask anything about this verse. Answers build on the conversation so far.' },
   aiFailed: { ta: 'AI சேவையை அடைய முடியவில்லை', en: 'Could not reach the AI service' },
   aiBadReply: { ta: 'AI பதில் புரியவில்லை', en: 'The AI reply was not understood' },
   lineSpacing: { ta: 'வரி இடைவெளி', en: 'Line spacing' },
@@ -232,6 +239,11 @@ export type StringKey = keyof typeof STRINGS;
 
 export function t(lang: Lang, key: StringKey): string {
   return STRINGS[key][lang] ?? STRINGS[key].ta;
+}
+
+/** "2026 பதிப்பு" / "2026 edition", or '' when the translation names no edition. */
+export function editionLabel(lang: Lang, edition?: string): string {
+  return edition ? `${edition} ${t(lang, 'edition')}` : '';
 }
 
 export const PLAN_NAME_KEYS: Record<string, StringKey> = {

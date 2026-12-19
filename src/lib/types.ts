@@ -27,6 +27,8 @@ export interface TranslationInfo {
   abbr: string;        // short label used after a shared verse, e.g. "IRV"
   publisher?: string;
   licence?: { name: string; url?: string };
+  /** Edition of the text, e.g. "2026"; shown as "2026 edition" / "2026 பதிப்பு". */
+  edition?: string;
   /** Which shared study datasets apply to this text (English versification). */
   study?: { xrefs?: boolean; words?: boolean; notes?: boolean };
   verseCount?: number;
@@ -175,3 +177,10 @@ export interface TaArticle {
 }
 /** id -> [title, subtitle] */
 export type TaIndex = Record<string, [string, string]>;
+
+/** One message in the Dig deeper chat: the reader's (me) or the AI's. */
+export interface ChatMsg {
+  me: boolean;
+  text: string;
+  error?: boolean;
+}

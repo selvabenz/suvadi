@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { btsMessage, btsUserId, plainReply } from './bts';
+import { btsMessage, btsUserId, plainReply } from '../bts';
 
 describe('BT Servant helpers', () => {
   it('puts the verse, the circled words and the question in one message', () => {

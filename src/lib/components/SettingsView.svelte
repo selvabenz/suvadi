@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { FontId, Lang, Manifest, TextAlign, Theme, TranslationInfo } from '../types';
-  import { t, type StringKey } from '../i18n';
+  import { editionLabel, t, type StringKey } from '../i18n';
   import { app } from '../state.svelte';
   import { ESV_ID, ESV_NOTICE, hasBuildKey } from '../esv';
   import Icon from './Icon.svelte';
@@ -22,9 +22,9 @@
     onTvSheet?: () => void;
   } = $props();
 
-  /** "Tamil IRV, Bridge Connectivity Solutions, " — the licence follows as a link when it has a URL. */
+  /** "Tamil IRV, 2026 edition, Bridge Connectivity Solutions, " — the licence follows as a link when it has a URL. */
   function attribution(x: TranslationInfo): string {
-    const parts = [lang === 'en' ? x.nameEn : `${x.name} (${x.nameEn})`, x.publisher].filter(Boolean);
+    const parts = [lang === 'en' ? x.nameEn : `${x.name} (${x.nameEn})`, editionLabel(lang, x.edition), x.publisher].filter(Boolean);
     return parts.join(', ') + (x.licence ? ', ' : '.');
   }
 
