@@ -16,7 +16,7 @@ export interface Settings {
   lang: Lang;
   translation: string;  // id from data/translations.json
   theme: Theme;
-  fontScale: number;   // 0.8 .. 1.6
+  fontScale: number;   // 0.8 .. 3 (large text for low vision)
   redLetters: boolean;
   showRef: boolean;       // "1:1" after the book name above the verse
   showHeadings: boolean;  // section headings and parallel-passage lines
@@ -30,6 +30,13 @@ export interface Settings {
   tvTheme: 'dark' | 'light';
   wordsOriginalFirst: boolean;  // Explain's word explanation leads with the Greek, Hebrew or Aramaic word, not the reader's
   helpsEnglish: boolean;  // notes and key terms in English even where the Bible's language has them
+  uiScale: number;        // size of buttons, menus and pages: 1 .. 1.5
+  boldText: boolean;      // heavier letters everywhere
+  listen: boolean;        // the Listen (read aloud) button in the reader
+  listenRate: number;     // speaking speed, 0.5 .. 2
+  listenVoices: Record<string, string>;  // the chosen device voice (voiceURI) per language
+  listenRefs: boolean;    // say the verse number before each verse
+  listenUntil: 'chapter' | 'book';  // where reading aloud stops by itself
 }
 
 export interface Bookmark { at: string }
@@ -64,7 +71,7 @@ interface Persisted {
 }
 
 const DEFAULTS: Persisted = {
-  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark', helpsEnglish: false, wordsOriginalFirst: false },
+  settings: { lang: 'en', translation: DEFAULT_TRANSLATION, theme: 'system', fontScale: 1, redLetters: true, showRef: true, showHeadings: false, textAlign: 'center', font: 'meera', esvKey: '', lineHeight: 1.45, aiEndpoint: '', aiKey: '', tvAutoAdvance: 0, tvTheme: 'dark', helpsEnglish: false, wordsOriginalFirst: false, uiScale: 1, boldText: false, listen: true, listenRate: 1, listenVoices: {}, listenRefs: false, listenUntil: 'book' },
   place: { book: 'JHN', ch: 1, v: 1 },
   bookmarks: {},
   likes: {},

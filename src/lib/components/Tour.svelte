@@ -3,6 +3,7 @@
   import type { Lang } from '../types';
   import { t, type StringKey } from '../i18n';
   import GestureDemo from './GestureDemo.svelte';
+  import { modal } from '../a11y';
 
   // The app tour: a card over the reader that shows one feature at a time, each
   // with its looping picture. It opens by itself the first time the app is
@@ -57,7 +58,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="tour" role="dialog" aria-modal="true" aria-label={t(lang, listing ? 'remindTitle' : 'tour')}>
+<div class="tour" use:modal role="dialog" aria-modal="true" aria-label={t(lang, listing ? 'remindTitle' : 'tour')}>
   <div class="sheet" class:list={listing}>
     {#if listing}
       <h2>{t(lang, 'remindTitle')}</h2>

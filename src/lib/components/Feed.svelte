@@ -4,6 +4,7 @@
   import { t } from '../i18n';
   import { swipe, twoFingerTap } from '../gestures';
   import VerseCard from './VerseCard.svelte';
+  import SpeakButton from './SpeakButton.svelte';
 
   type Item =
     | { kind: 'intro'; key: string }
@@ -24,6 +25,9 @@
     isBookmarked,
     isLiked,
     hasNote,
+    listenOn = false,
+    speaking = false,
+    onListen,
     onCurrent,
     onNavigate,
     onStep,
@@ -49,6 +53,11 @@
     isBookmarked: (r: Ref) => boolean;
     isLiked: (r: Ref) => boolean;
     hasNote: (r: Ref) => boolean;
+    /** Show the Listen (read aloud) button on each verse. */
+    listenOn?: boolean;
+    /** The verse on screen is being read aloud. */
+    speaking?: boolean;
+    onListen?: () => void;
     onCurrent: (r: Ref) => void;
     onNavigate: (r: Ref) => void;
     /** Horizontal swipe: 1 = next chapter (swipe right), -1 = previous (swipe left). */
@@ -60,7 +69,7 @@
     onLike: (r: Ref) => void;
     onNote: (r: Ref, v: Verse) => void;
     onShare: (r: Ref, v: Verse) => void;
-    onExplain: (r: Ref, v: Verse, sel: Selection | null) => void;
+    onExplain: (r: Ref, v: Verse, sel: Selection | null, question?: string) => void;
     /** open the "Show on a TV" sheet */
     onTv: () => void;
   } = $props();
@@ -135,11 +144,11 @@
   }
 </script>
 
-<div class="feed" bind:this={container} onscroll={onScroll} use:swipe={{ onSwipe: (d) => onStep(d === 'right' ? 1 : -1) }} use:twoFingerTap={{ onTap: onWhatsApp }}>
+<div class="feed" role="region" aria-label={t(lang, 'navRead')} bind:this={container} onscroll={onScroll} use:swipe={{ onSwipe: (d) => onStep(d === 'right' ? 1 : -1) }} use:twoFingerTap={{ onTap: onWhatsApp }}>
   {#each items as item, i (item.key)}
     {#if item.kind === 'intro'}
       <article class="card intro" data-key="intro">
-        <div class="label"><span class="ref">{meta.long || meta.name}</span></div>
+        <div class="label"><span class="ref">{meta.long || meta.name}</span> <SpeakButton speech={() => [meta.long || meta.name, ...book.intro.map((b) => b.text)]} speechLang={textLang} {lang} /></div>
         <div class="scroll">
           <h3>{t(lang, 'bookIntro')}</h3>
           {#each book.intro as block}
@@ -158,7 +167,8 @@
       </article>
     {:else if item.kind === 'verse'}
       {@const ref = { book: book.code, ch: item.ch, v: item.verse.n }}
-      <article class="card" data-key={item.key}>
+      <!-- a card far from the screen is empty: a screen reader skips it -->
+      <article class="card" data-key={item.key} aria-hidden={Math.abs(i - at) > NEAR ? 'true' : undefined}>
         {#if Math.abs(i - at) <= NEAR}
         <VerseCard
           verse={item.verse}
@@ -173,12 +183,15 @@
           bookmarked={isBookmarked(ref)}
           liked={isLiked(ref)}
           hasNote={hasNote(ref)}
+          {listenOn}
+          {speaking}
+          {onListen}
           onStudy={(section) => onStudy(ref, item.verse, section)}
           onBookmark={() => onBookmark(ref)}
           onLike={() => onLike(ref)}
           onNote={() => onNote(ref, item.verse)}
           onShare={() => onShare(ref, item.verse)}
-          onExplain={(sel) => onExplain(ref, item.verse, sel)}
+          onExplain={(sel, question) => onExplain(ref, item.verse, sel, question)}
           {onTv}
           {onNavigate}
         />
@@ -233,7 +246,8 @@
     scroll-snap-stop: always;
     display: flex;
     flex-direction: column;
-    padding: calc(var(--top-h) + var(--safe-top) + 10px) 20px calc(var(--nav-h) + var(--safe-bottom) + 10px);
+    /* --listen-h: room for the read-aloud player under the top bar */
+    padding: calc(var(--top-h) + var(--safe-top) + 10px + var(--listen-h, 0px)) 20px calc(var(--nav-h) + var(--safe-bottom) + 10px);
     content-visibility: auto;
     contain-intrinsic-size: auto 100dvh;
     contain: strict;

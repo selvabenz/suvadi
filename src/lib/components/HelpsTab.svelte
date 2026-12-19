@@ -3,6 +3,7 @@
   import { loadNotes, loadTwl } from '../data';
   import { overlaps, versesOf } from '../study';
   import { languageName, t } from '../i18n';
+  import { guessLang, speakable } from '../speech';
   import Md from './Md.svelte';
   import SectionCard from './SectionCard.svelte';
 
@@ -99,6 +100,12 @@
   const notesText = $derived(
     ordered ? [...ordered.first, ...ordered.rest].map((n) => (english(n) ? `${english(n)}: ` : '') + plain(n.note)).join('\n\n') : '',
   );
+  // read aloud: each note in its own language (a note not translated yet is English)
+  const notesSpeech = () =>
+    (ordered ? [...ordered.first, ...ordered.rest] : []).map((n) => {
+      const text = speakable((english(n) ? `${english(n)}. ` : '') + n.note);
+      return { text, lang: guessLang(text, helpsLang) };
+    });
 </script>
 
 {#snippet note(n: Item)}
@@ -137,7 +144,7 @@
     </SectionCard>
   {/if}
 
-  <SectionCard icon="note" label={t(lang, 'tnTitle')} copyText={notesText || undefined} {lang} {onToast} flush={!!(ordered.first.length || ordered.rest.length)}>
+  <SectionCard icon="note" label={t(lang, 'tnTitle')} copyText={notesText || undefined} speech={notesText ? notesSpeech : undefined} speechLang={helpsLang} {lang} {onToast} flush={!!(ordered.first.length || ordered.rest.length)}>
     {#if !ordered.first.length && !ordered.rest.length}
       <p class="muted small">—</p>
     {:else}

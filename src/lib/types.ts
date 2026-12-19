@@ -113,7 +113,7 @@ export interface Ref {
   v: number;
 }
 
-export type Theme = 'light' | 'dark' | 'sepia' | 'system' | 'mono' | 'teen' | 'genz' | 'pastel';
+export type Theme = 'light' | 'dark' | 'sepia' | 'system' | 'mono' | 'teen' | 'genz' | 'pastel' | 'contrast';
 export type TextAlign = 'left' | 'center' | 'right' | 'justify';
 /** Bundled Tamil typefaces (public/fonts). */
 export type FontId = 'meera' | 'mukta' | 'pavanam' | 'lohit' | 'tiro';

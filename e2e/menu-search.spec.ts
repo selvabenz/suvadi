@@ -38,7 +38,7 @@ test.describe('Bible menu, search and settings', () => {
   test('settings are grouped, switches work, and About tells the truth about offline', async ({ page }) => {
     await openWith(page, { settings: { lang: 'en' } });
     await nav(page, 4);
-    await expect(page.locator('.settings .group')).toHaveCount(7);
+    await expect(page.locator('.settings .group')).toHaveCount(8);
     const sw = page.locator('input[role=switch]').nth(2);
     const before = await sw.isChecked();
     await page.locator('.sw-row').nth(2).click();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Book, Manifest, Ref, Selection, StudySection, TranslationInfo, Verse } from './lib/types';
   import { DEFAULT_TRANSLATION, getVerse, loadBook, loadBookIndex, loadManifest, loadNotes, loadTranslations, loadWords, setHelpsLang } from './lib/data';
   import { versesOf } from './lib/study';
@@ -24,6 +24,9 @@
   import SavedView from './lib/components/SavedView.svelte';
   import SearchView from './lib/components/SearchView.svelte';
   import SettingsView from './lib/components/SettingsView.svelte';
+  import ListenBar from './lib/components/ListenBar.svelte';
+  import { speaker } from './lib/speaker.svelte';
+  import { findVerse, nextVerseRef, prevVerseRef, verseSpeech } from './lib/speech';
 
   type View = 'read' | 'plan' | 'saved' | 'search' | 'settings' | 'tv';
   // The bottom bar is icons only; the names are the accessible labels and tooltips.
@@ -45,7 +48,7 @@
   let target = $state<Ref | null>(null);
   let current = $state<Ref>(app.place);
   let picker = $state(false);
-  let study = $state<{ r: Ref; v: Verse; section?: StudySection; focus?: Selection | null } | null>(null);
+  let study = $state<{ r: Ref; v: Verse; section?: StudySection; focus?: Selection | null; question?: string } | null>(null);
   let toast = $state('');
   let bookIndex = $state<BookIndex | null>(null);
   // TV
@@ -77,6 +80,14 @@
     document.documentElement.style.setProperty('--align', app.settings.textAlign);
     document.documentElement.style.setProperty('--line-height', String(app.settings.lineHeight));
     document.documentElement.dataset.font = app.settings.font;
+    // low vision: everything larger (buttons, menus, pages), and heavier letters
+    const zoom = app.settings.uiScale > 1 ? app.settings.uiScale : 1;
+    document.documentElement.style.setProperty('zoom', zoom > 1 ? String(zoom) : '');
+    document.documentElement.style.setProperty('--zoom', String(zoom));
+    if (zoom >= 1.3) document.documentElement.dataset.big = '1';
+    else delete document.documentElement.dataset.big;
+    if (app.settings.boldText) document.documentElement.dataset.bold = '1';
+    else delete document.documentElement.dataset.bold;
     document.documentElement.lang = lang;
   });
 
@@ -144,6 +155,7 @@
     if (!manifest || id === loadedFor) return;
     const previous = loadedFor;
     loadedFor = id;
+    untrack(stopListening);
     const place = current;
     loadManifest(id)
       .then(async (m) => {
@@ -188,6 +200,8 @@
   let placeTimer: ReturnType<typeof setTimeout> | undefined;
   function onCurrent(r: Ref) {
     current = r;
+    // the reader moved to another verse while listening: read from there
+    if (listening === 'playing' && spokenKey(r) !== speakingKey) speakFrom(r);
     clearTimeout(placeTimer);
     placeTimer = setTimeout(() => app.setPlace(r), 400);
   }
@@ -202,8 +216,18 @@
   function onKey(e: KeyboardEvent) {
     if (view !== 'read' || picker || study || tvSheet || trSheet || tour) return;
     if ((e.target as HTMLElement).closest('input, textarea')) return;
+    if (e.key === ' ' && listenOn && !(e.target as HTMLElement).closest('button, a, select, [role=button], [role=tab]')) {
+      e.preventDefault();
+      toggleListen();
+      return;
+    }
     if (e.key === 'ArrowRight') step(1);
     else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+      // the next / previous verse without a swipe
+      e.preventDefault();
+      listenStep(e.key === 'ArrowDown' || e.key === 'PageDown' ? 1 : -1);
+    }
   }
 
   /** The Bible menu (top-left pill). */
@@ -275,6 +299,131 @@
   function whatsappText(text: string) {
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     showToast(t(lang, 'whatsapp'));
+  }
+
+  // ---- Listen (read aloud) ---------------------------------------------
+  // The verse on screen is spoken with the device's own voice; when it ends
+  // the feed moves to the next verse and that one is spoken, and so on to the
+  // end of the chapter or book. Pause stops at the verse; Play starts it again.
+  speaker.notify = showToast;
+  let listening = $state<'off' | 'playing' | 'paused'>('off');
+  let speakingKey = '';   // the verse being spoken (or about to be)
+  let saidChapter = '';   // the chapter whose name was last spoken
+  const listenOn = $derived(app.settings.listen && speaker.canSpeak);
+
+  /** The key of the verse record a reference falls in (a bridge is one record). */
+  function spokenKey(r: Ref): string {
+    const v = book && book.code === r.book ? findVerse(book, r) : undefined;
+    return refKey({ book: r.book, ch: r.ch, v: v?.n ?? r.v });
+  }
+  function speakFrom(r: Ref) {
+    const ch = book && book.code === r.book ? book.chapters.find((c) => c.n === r.ch) : undefined;
+    const v = (book && ch && findVerse(book, r)) || ch?.verses[0];
+    if (!manifest || !v) {
+      stopListening();
+      return;
+    }
+    const at: Ref = { book: r.book, ch: r.ch, v: v.n };
+    listening = 'playing';
+    speakingKey = refKey(at);
+    const chKey = `${r.book}.${r.ch}`;
+    const chapterLabel = chKey === saidChapter ? undefined : `${books.find((b) => b.code === r.book)?.name ?? ''} ${r.ch}`;
+    saidChapter = chKey;
+    speaker.say('reader', verseSpeech(v, { heading: app.settings.showHeadings, chapterLabel, number: app.settings.listenRefs }), {
+      lang: manifest.lang,
+      voices: app.settings.listenVoices,
+      rate: app.settings.listenRate,
+      onDone: () => advance(at),
+      onError: () => {
+        listening = 'paused';
+        showToast(t(lang, 'listenFailed'));
+      },
+    });
+  }
+  /** The verse was read to its end: on to the next, or stop where the reader asked. */
+  async function advance(from: Ref) {
+    if (listening !== 'playing' || !book) return;
+    let next = nextVerseRef(book, from);
+    const byChapter = app.settings.listenUntil === 'chapter';
+    if (next && next.ch !== from.ch && byChapter) next = null;
+    if (!next && !byChapter) {
+      // a book that is loaded one chapter at a time (online) goes on into its next chapter
+      const nc = nextChapter(books, from.book, from.ch);
+      if (nc && nc.book === from.book) next = { book: nc.book, ch: nc.ch, v: 1 };
+    }
+    if (!next) {
+      listening = 'paused';
+      showToast(t(lang, 'listenEnd'));
+      return;
+    }
+    speakingKey = refKey(next);
+    if (!(await open(next))) {
+      listening = 'paused';
+      return;
+    }
+    if (listening === 'playing') speakFrom(next);
+  }
+  function toggleListen() {
+    if (listening === 'playing') {
+      listening = 'paused';
+      speaker.stop();
+      return;
+    }
+    if (listening === 'off') saidChapter = '';
+    speakFrom(current);
+  }
+  function stopListening() {
+    if (listening === 'off') return;
+    if (speaker.activeId === 'reader') speaker.stop();
+    listening = 'off';
+  }
+  /** The next or previous verse: the player's buttons, and the up / down arrow keys. */
+  function listenStep(dir: 1 | -1) {
+    if (!book) return;
+    const to = (dir === 1 ? nextVerseRef : prevVerseRef)(book, current);
+    if (!to) {
+      step(dir);
+      return;
+    }
+    if (listening === 'playing') {
+      speakingKey = refKey(to);
+      speakFrom(to);
+    }
+    target = { ...to };
+  }
+  function listenRate(rate: number) {
+    app.update('listenRate', rate);
+    if (listening === 'playing') speakFrom(current);
+  }
+  // Reading stops when the reader leaves the verse feed, and waits while a sheet is open over it.
+  $effect(() => {
+    const away = view !== 'read' || !!study;
+    const covered = picker || trSheet || tvSheet || !!tour;
+    untrack(() => {
+      if (away || !listenOn) stopListening();
+      else if (covered && listening === 'playing') {
+        listening = 'paused';
+        speaker.stop();
+      }
+    });
+  });
+  // the screen stays on while a chapter is being read
+  $effect(() => {
+    if (listening !== 'playing') return;
+    let lock: WakeLockSentinel | null = null;
+    let gone = false;
+    navigator.wakeLock?.request('screen').then((l) => {
+      if (gone) l.release().catch(() => {});
+      else lock = l;
+    }).catch(() => {});
+    return () => {
+      gone = true;
+      lock?.release().catch(() => {});
+    };
+  });
+  function onPageHide() {
+    if (listening === 'playing') listening = 'paused';
+    speaker.stop();
   }
 
   // ---- TV ---------------------------------------------------------------
@@ -411,7 +560,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} onpopstate={onPop} />
+<svelte:window onkeydown={onKey} onpopstate={onPop} onpagehide={onPageHide} />
 
 <div class="shell">
   {#if loadError}
@@ -423,7 +572,7 @@
     <div class="center muted">{t(lang, 'loading')}</div>
   {:else}
     <!-- The reader stays mounted behind the other tabs, so the Read tab comes back instantly at the same verse. -->
-    <div class="reader" class:off={view !== 'read'} inert={view !== 'read'}>
+    <div class="reader" class:off={view !== 'read'} class:listening={listening !== 'off'} inert={view !== 'read'}>
         <Feed
           {book}
           {meta}
@@ -438,6 +587,9 @@
           isBookmarked={(r) => app.isBookmarked(r)}
           isLiked={(r) => app.isLiked(r)}
           hasNote={(r) => !!app.notes[`${r.book}.${r.ch}.${r.v}`]}
+          {listenOn}
+          speaking={listening === 'playing'}
+          onListen={toggleListen}
           {onCurrent}
           onNavigate={navigate}
           onStep={step}
@@ -447,9 +599,11 @@
           onLike={(r) => { app.used('double'); app.toggleLike(r); }}
           onNote={(r, v) => { app.used('long'); study = { r, v, section: 'notes' }; }}
           onShare={(r, v) => { app.used('long'); share(r, v); }}
-          onExplain={(r, v, focus) => { app.used('ai'); study = { r, v, section: 'explain', focus }; }}
+          onExplain={(r, v, focus, question) => { app.used('ai'); study = { r, v, section: 'explain', focus, question }; }}
           onTv={openTvSheet}
         />
+        <!-- a screen reader is told where the reader is now (not over the read-aloud voice) -->
+        <p class="sr-only" aria-live="polite">{listening === 'playing' ? '' : currentLabel}</p>
         <header class="top">
           <div class="pills">
             <button class="pill nav" onclick={() => step(-1)} aria-label={t(lang, 'prevChapter')} title={t(lang, 'prevChapter')}><Icon name="chevron-left" size={18} /></button>
@@ -463,6 +617,18 @@
             <button class="pill nav" onclick={() => step(1)} aria-label={t(lang, 'nextChapter')} title={t(lang, 'nextChapter')}><Icon name="chevron-right" size={18} /></button>
           </div>
         </header>
+        {#if listening !== 'off'}
+          <ListenBar
+            {lang}
+            playing={listening === 'playing'}
+            rate={app.settings.listenRate}
+            onToggle={toggleListen}
+            onPrev={() => listenStep(-1)}
+            onNext={() => listenStep(1)}
+            onRate={listenRate}
+            onClose={stopListening}
+          />
+        {/if}
     </div>
 
     {#if view === 'tv'}
@@ -540,6 +706,7 @@
         {manifest}
         section={study.section}
         focus={study.focus ?? null}
+        question={study.question}
         note={app.notes[refKey(study.r)]?.text ?? ''}
         aiEnabled={!!aiEndpoint}
         helpsEnglish={app.settings.helpsEnglish}
@@ -569,6 +736,8 @@
   .shell { position: relative; height: 100%; overflow: hidden; }
   .reader { position: absolute; inset: 0; }
   .reader.off { visibility: hidden; pointer-events: none; }
+  /* room for the read-aloud player under the top bar (Feed pads its cards by it) */
+  .reader.listening { --listen-h: 48px; }
   .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
   .top {
     position: absolute;
@@ -580,9 +749,16 @@
     z-index: 5;
     pointer-events: none;
   }
-  .pills { display: flex; gap: 8px; pointer-events: auto; }
+  .pills { display: flex; gap: 8px; pointer-events: auto; min-width: 0; }
+  .pills .pill { min-width: 0; overflow: hidden; }
+  .pills .pill.nav { flex: none; min-width: 38px; }
+  /* Size of buttons and menus at 130% or more: the four pills still fit side by side */
+  :global(:root[data-big]) .top { padding-left: 6px; padding-right: 6px; gap: 4px; }
+  :global(:root[data-big]) .pills { gap: 4px; }
+  :global(:root[data-big]) .pills .pill { padding: 0 9px; gap: 3px; }
+  :global(:root[data-big]) .pills .pill.nav { padding: 0; min-width: 30px; }
   .pill.tr { font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; gap: 4px; padding: 0 12px; }
-  .pill.title { max-width: 46vw; white-space: nowrap; }
+  .pill.title { max-width: calc(46vw / var(--zoom, 1)); white-space: nowrap; }
   .pill.title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pill.title .ch { color: var(--fg-muted); }
   .bottom {
@@ -602,7 +778,7 @@
     transform: translateX(-50%);
     background: var(--fg); color: var(--bg);
     padding: 10px 16px; border-radius: 999px; font-size: 14px;
-    max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: calc(90vw / var(--zoom, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     z-index: 50;
   }
 </style>

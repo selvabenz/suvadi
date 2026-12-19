@@ -30,6 +30,9 @@
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
   import MarkerPopover from './MarkerPopover.svelte';
+  import MicButton from './MicButton.svelte';
+  import { matchSpoken } from '../speech';
+  import { speaker } from '../speaker.svelte';
 
   let {
     verse,
@@ -44,6 +47,9 @@
     bookmarked,
     liked,
     hasNote,
+    listenOn = false,
+    speaking = false,
+    onListen,
     onStudy,
     onBookmark,
     onLike,
@@ -67,13 +73,18 @@
     bookmarked: boolean;
     liked: boolean;
     hasNote: boolean;
+    /** Show the Listen (read aloud) button. */
+    listenOn?: boolean;
+    /** This verse is being read aloud. */
+    speaking?: boolean;
+    onListen?: () => void;
     onStudy: (section?: StudySection) => void;
     onBookmark: () => void;
     onLike: () => void;
     onNote: () => void;
     onShare: () => void;
-    /** Open the explain sheet for the circled words, or the whole verse. */
-    onExplain: (sel: Selection | null) => void;
+    /** Open the explain sheet for the circled words, or the whole verse; `question` is the reader's own spoken question. */
+    onExplain: (sel: Selection | null, question?: string) => void;
     onTv: () => void;
     onNavigate: (r: Ref) => void;
   } = $props();
@@ -141,6 +152,21 @@
     const s = selection;
     exitSelect();
     onExplain(s);
+  }
+  // Dictation: ask a question about the verse aloud, or say the word to explain.
+  let hearing = $state(false);
+  let heard = $state('');
+  function askSpoken(alts: string[]) {
+    heard = '';
+    exitSelect();
+    onExplain(null, alts[0]);
+  }
+  function saidWord(alts: string[]) {
+    heard = '';
+    const words = wordLines.flatMap((l) => l.items).flatMap((it) => (it.t === 'word' ? [it] : []));
+    const m = matchSpoken(alts, words.map((w) => w.s));
+    if (m) sel = { a: words[m.a].w, b: words[m.b].w };
+    else speaker.notify(t(lang, 'wordNotFound').replace('{x}', clip(alts[0])));
   }
   function clip(s: string, n = 28): string {
     return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
@@ -366,19 +392,21 @@
       <button class="undo" onclick={undo}>{t(lang, 'undo')}</button>
     </div>
   {:else if selecting}
-    <p class="hint">{t(lang, 'selectHint')}</p>
+    <p class="hint" aria-live="polite">{hearing ? heard || t(lang, 'sayWord') : t(lang, 'selectHint')}</p>
     <div class="row">
       <button class="act primary go" onclick={explain} disabled={!selection}>
         <Icon name="word" size={16} />
         <span>{selection ? `${t(lang, 'explain')} “${clip(selection.text)}”` : t(lang, 'explainWord')}</span>
       </button>
+      <MicButton speechLang={textLang} {lang} label="sayWord" size={16} cls="act x" bind:listening={hearing} onInterim={(s) => (heard = s)} onFinal={saidWord} />
       <button class="act x" onclick={exitSelect} aria-label={t(lang, 'exitSelect')} title={t(lang, 'exitSelect')}><Icon name="close" size={16} /></button>
     </div>
   {:else}
-    {#if circleHint}<p class="hint">{t(lang, 'circleHint')}</p>{/if}
+    {#if hearing}<p class="hint" aria-live="polite">{heard || t(lang, 'speakQuestion')}</p>{:else if circleHint}<p class="hint">{t(lang, 'circleHint')}</p>{/if}
     <div class="row">
       <button class="act primary verse" onclick={explain}><Icon name="sparkle" size={16} /><span>{t(lang, 'explainVerseShort')}</span></button>
       <button class="act word" onclick={pickWord}><Icon name="word" size={16} /><span>{t(lang, 'explainWord')}</span></button>
+      <MicButton speechLang={textLang} {lang} label="askByVoice" size={16} cls="act x" bind:listening={hearing} onInterim={(s) => (heard = s)} onFinal={askSpoken} />
     </div>
   {/if}
 </div>
@@ -392,6 +420,11 @@
       <button onclick={onShare} aria-label={t(lang, 'share')} title={t(lang, 'share')}><Icon name="share" /></button>
       <button onclick={() => { open = false; onTv(); }} aria-label={t(lang, 'tvOpen')} title={t(lang, 'tvOpen')}><Icon name="tv" /></button>
     </div>
+  {/if}
+  {#if listenOn && onListen}
+    <button class="hear" class:on={speaking} onclick={onListen} aria-pressed={speaking} aria-label={t(lang, speaking ? 'listenPause' : 'listen')} title={t(lang, speaking ? 'listenPause' : 'listen')}>
+      <Icon name={speaking ? 'pause' : 'volume'} />
+    </button>
   {/if}
   <button class="like" class:liked onclick={like} aria-pressed={liked} aria-label={t(lang, 'like')} title={t(lang, 'like')}>
     <Icon name="heart" filled={liked} />
@@ -450,7 +483,7 @@
     stroke-linejoin: round;
     transition: opacity 200ms ease-out;
   }
-  :global(:root[data-theme='dark']) .ink, :global(:root[data-theme='genz']) .ink { --ink: #ffc24a; --glow: rgba(255, 206, 84, 0.32); }
+  :global(:root[data-theme='dark']) .ink, :global(:root[data-theme='genz']) .ink, :global(:root[data-theme='contrast']) .ink { --ink: #ffc24a; --glow: rgba(255, 206, 84, 0.32); }
   @media (prefers-color-scheme: dark) {
     :global(:root[data-theme='system']) .ink { --ink: #ffc24a; --glow: rgba(255, 206, 84, 0.32); }
   }
@@ -588,8 +621,11 @@
   /* The two Explain buttons, under the verse and above the menu bar. */
   .actions { flex: none; padding: 8px 0 4px; }
   .actions .row { display: flex; justify-content: center; gap: 8px; }
+  /* Size of buttons and menus at 130% or more: the buttons keep their words and wrap onto a second line */
+  :global(:root[data-big]) .actions .row { flex-wrap: wrap; row-gap: 14px; padding-right: 44px; }
+  :global(:root[data-big]) .actions .act { flex: none; max-width: 100%; }
   /* Small pills; the ::before gives each a finger-sized target all the same. */
-  .act {
+  .act, .actions :global(.mic.act) {
     position: relative;
     min-width: 0;
     height: 34px;
@@ -606,12 +642,12 @@
     font-weight: 600;
     transition: transform 120ms ease-out;
   }
-  .act::before { content: ''; position: absolute; inset: -6px -2px; }
+  .act::before, .actions :global(.mic.act)::before { content: ''; position: absolute; inset: -6px -2px; }
   .act:active { transform: scale(0.95); }
   .act span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .act.primary { background: var(--accent); color: var(--accent-fg); }
   .act:disabled { opacity: 0.45; }
-  .act.x { width: 34px; padding: 0; }
+  .act.x, .actions :global(.act.x) { width: 34px; padding: 0; }
   @media (prefers-reduced-motion: reduce) { .act { transition: none; } }
   .hint { text-align: center; font-size: 13px; color: var(--fg-muted); margin: 0 0 8px; }
 

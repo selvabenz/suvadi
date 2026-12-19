@@ -210,6 +210,8 @@
     --tv-muted: rgba(245, 244, 239, 0.55);
     --tv-line: rgba(245, 244, 239, 0.16);
     --tv-wj: #ff8a80;
+    /* TV mode sizes itself to the screen: undo the page zoom of Settings > Size of buttons and menus */
+    zoom: calc(1 / var(--zoom, 1));
     --tv-pad: clamp(24px, 6vw, 96px);
     position: fixed;
     inset: 0;

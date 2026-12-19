@@ -95,9 +95,13 @@
 
   function place() {
     if (!card) return;
-    const a = anchor.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    // With Settings > Size of buttons and menus the page is zoomed: the marker's
+    // box and the window are in screen pixels, the card's own size and place are not.
+    const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
+    const r = anchor.getBoundingClientRect();
+    const a = { left: r.left / z, top: r.top / z, bottom: r.bottom / z, width: r.width / z };
+    const vw = window.innerWidth / z;
+    const vh = window.innerHeight / z;
     const w = card.offsetWidth;
     const h = card.offsetHeight;
     const gap = 10;
@@ -207,8 +211,9 @@
   .backdrop { position: absolute; inset: 0; pointer-events: auto; }
   .pop {
     position: fixed;
-    width: min(340px, calc(100vw - 24px));
-    max-height: min(56dvh, 420px);
+    /* viewport units do not follow the page zoom (Settings > Size of buttons and menus) */
+    width: min(340px, calc(100vw / var(--zoom, 1) - 24px));
+    max-height: min(calc(56dvh / var(--zoom, 1)), 420px);
     display: flex;
     flex-direction: column;
     background: var(--bg-elev);

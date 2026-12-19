@@ -15,7 +15,7 @@
 </script>
 
 {#if verse.heading || verse.parallel || verse.superscription}
-  <SectionCard icon="type" label={t(lang, 'heading')} {lang}>
+  <SectionCard icon="type" label={t(lang, 'heading')} speech={[verse.heading, verse.parallel, verse.superscription].filter((s): s is string => !!s)} speechLang={textLang} {lang}>
     {#if verse.heading}<p class="big" lang={textLang}>{verse.heading}</p>{/if}
     {#if verse.parallel}<p class="sub" lang={textLang}><span class="k">{t(lang, 'parallel')}</span> {verse.parallel}</p>{/if}
     {#if verse.superscription}<p class="sub" lang={textLang}><span class="k">{t(lang, 'superscription')}</span> {verse.superscription}</p>{/if}
@@ -23,7 +23,7 @@
 {/if}
 
 {#if verse.footnotes?.length}
-  <SectionCard icon="footnote" label={t(lang, 'footnotes')} tint="a" copyText={fnText} {lang} {onToast}>
+  <SectionCard icon="footnote" label={t(lang, 'footnotes')} tint="a" copyText={fnText} speech={() => (verse.footnotes ?? []).map((f) => `${f.quote ? f.quote + '. ' : ''}${f.text}`)} speechLang={textLang} {lang} {onToast}>
     <ol class="fn" lang={textLang}>
       {#each verse.footnotes as f, i}
         <li><span class="mk">{letter(i)}</span><span>{#if f.quote}<b>{f.quote}</b> — {/if}{f.text}</span></li>

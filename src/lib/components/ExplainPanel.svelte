@@ -4,6 +4,8 @@
   import type { ExplainParts } from '../ai';
   import { t, type StringKey } from '../i18n';
   import Icon from './Icon.svelte';
+  import SpeakButton from './SpeakButton.svelte';
+  import { guessLang, speakable } from '../speech';
 
   // The top of the study sheet in explain mode: what was picked, the
   // original-language words behind it (ULT, from `aligned`), and the AI's
@@ -13,6 +15,7 @@
   // separate Dig deeper chat.
   let {
     sel,
+    question,
     lang,
     textLang,
     hasAlignment,
@@ -26,6 +29,8 @@
     aligned,
   }: {
     sel: Selection | null;
+    /** The reader's own spoken question, when that is what was asked. */
+    question?: string;
     lang: Lang;
     textLang: string;
     /** This translation carries Hebrew/Greek word alignment (the ULT). */
@@ -47,6 +52,12 @@
     { key: 'context', kind: 'ctx', icon: 'book', label: 'secContext' },
     { key: 'words', kind: 'wrd', icon: 'word', label: 'secWords' },
   ];
+
+  /** The answer for the voice: the Bible's language, or English where it came in English. */
+  function speech() {
+    const texts = parts ? SECTIONS.map((s) => parts[s.key]) : [reply];
+    return texts.map((s) => speakable(s ?? '')).filter(Boolean).map((text) => ({ text, lang: guessLang(text, textLang) }));
+  }
 </script>
 
 <div class="explain">
@@ -84,6 +95,9 @@
       <p class="err small">{error}</p>
       <button class="btn small" onclick={onRetry}>{t(lang, 'retry')}</button>
     {:else if reply}
+      {#if question}
+        <p class="asked"><span class="lab">{t(lang, 'yourQuestion')}</span> <span lang={textLang}>{question}</span></p>
+      {/if}
       {#if parts}
         {#each SECTIONS as s}
           {#if parts[s.key]}
@@ -96,9 +110,12 @@
       {:else}
         <p class="reply">{reply}</p>
       {/if}
-      <button class="btn primary deeper" onclick={onDeeper}>
-        <Icon name="sparkle" size={18} /> {t(lang, 'digDeeper')}
-      </button>
+      <div class="after">
+        <SpeakButton {speech} speechLang={textLang} {lang} size={18} cls="btn hear" label />
+        <button class="btn primary deeper" onclick={onDeeper}>
+          <Icon name="sparkle" size={18} /> {t(lang, 'digDeeper')}
+        </button>
+      </div>
     {/if}
   </div>
 </div>
@@ -152,5 +169,9 @@
 
   .reply { white-space: pre-wrap; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; margin: 0; line-height: 1.6; }
   .err { color: var(--wj); margin: 0; }
-  .deeper { align-self: stretch; min-height: 48px; border-radius: 16px; font-weight: 600; }
+  .after { display: flex; gap: 8px; align-self: stretch; }
+  .after :global(.hear) { flex: none; min-height: 48px; border-radius: 16px; }
+  .deeper { flex: 1; min-height: 48px; border-radius: 16px; font-weight: 600; }
+  .asked { margin: 0 0 10px; font-size: calc(15px * var(--font-scale)); }
+  .asked .lab { margin-right: 6px; }
 </style>

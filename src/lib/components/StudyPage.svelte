@@ -24,6 +24,8 @@
   import HelpsTab from './HelpsTab.svelte';
   import HelpArticle from './HelpArticle.svelte';
   import Icon from './Icon.svelte';
+  import SpeakButton from './SpeakButton.svelte';
+  import { modal } from '../a11y';
 
   let {
     r,
@@ -34,6 +36,7 @@
     manifest,
     section,
     focus = null,
+    question,
     note,
     aiEnabled,
     helpsEnglish = false,
@@ -56,6 +59,8 @@
     section?: StudySection;
     /** The circled words when opened from explain mode. */
     focus?: Selection | null;
+    /** The reader's own spoken question, asked instead of the usual explanation. */
+    question?: string;
     note: string;
     aiEnabled: boolean;
     /** Read the notes and key terms in English, though the Bible's language has them. */
@@ -167,7 +172,7 @@
     chatBusy = false;
     const sel = focus;
     try {
-      const reply = await onAsk(explainPrompt(!!sel, wordsOriginalFirst), sel);
+      const reply = await onAsk(question?.trim() || explainPrompt(!!sel, wordsOriginalFirst), sel);
       if (id === asked) explainReply = reply;
     } catch (e) {
       if (id === asked) explainError = e instanceof Error ? e.message : String(e);
@@ -176,7 +181,7 @@
     }
   }
   $effect(() => {
-    void [r.book, r.ch, verse.n, focus?.start, focus?.end];
+    void [r.book, r.ch, verse.n, focus?.start, focus?.end, question];
     if (explaining && aiEnabled) untrack(autoExplain);
   });
 
@@ -195,7 +200,7 @@
           .map(([label, body]) => `${label}\n${body}`)
           .join('\n\n')
       : explainReply;
-    if (!chat.length) chat = [{ me: false, text }];
+    if (!chat.length) chat = [...(question?.trim() ? [{ me: true, text: question.trim() }] : []), { me: false, text }];
     chatOpen = true;
   }
 
@@ -308,7 +313,7 @@
 
 <svelte:window onkeydown={(e) => { if (e.key !== 'Escape') return; if (chatOpen) chatOpen = false; else if (article) article = null; else close(); }} />
 
-<div class="page" inert={chatOpen} role="dialog" aria-modal="true" aria-label={`${explaining ? t(lang, 'explain') : t(lang, 'study')} · ${title}`}>
+<div class="page" inert={chatOpen} use:modal role="dialog" aria-modal="true" aria-label={`${explaining ? t(lang, 'explain') : t(lang, 'study')} · ${title}`}>
   <header class="phead">
     <button class="pill back" onclick={close} aria-label={t(lang, 'back')}>
       <Icon name="chevron-left" size={18} /><span>{t(lang, 'back')}</span>
@@ -323,6 +328,7 @@
     <div class="qtext" use:fitWords>{#each quoteParts as part}{#if part.mark}<mark>{part.s}</mark>{:else}{part.s}{/if}{/each}</div>
     <footer>
       <span class="abbr">{manifest.abbr}</span>
+      <SpeakButton speech={verse.text} speechLang={manifest.lang} {lang} />
       <button class="iconbtn" onclick={copyVerse} aria-label={t(lang, 'copy')} title={t(lang, 'copy')}><Icon name="copy" size={17} /></button>
     </footer>
   </blockquote>
@@ -330,6 +336,7 @@
   {#if explaining && !article}
     <ExplainPanel
       sel={focus}
+      {question}
       {lang}
       textLang={manifest.lang}
       {hasAlignment}
@@ -349,7 +356,7 @@
   <div role="tabpanel">
     {#if article}
       <button class="pill artback" onclick={() => (article = null)}><Icon name="chevron-left" size={16} /> {t(lang, 'back')}</button>
-      <HelpArticle kind={article.kind} id={article.id} {lang} {twTitle} onOpen={openArticle} />
+      <HelpArticle kind={article.kind} id={article.id} {lang} {helpsLang} {twTitle} onOpen={openArticle} />
     {:else if active === 'notes'}
       <NotesTab initial={note} {lang} autofocus={section === 'notes'} onSave={onSaveNote} {onShare} {onWhatsApp} onCopy={copyWithNote} verseText={verse.text} refLabel={`${title} (${manifest.abbr})`} bind:draft />
     {:else if active === 'footnotes'}
@@ -366,7 +373,7 @@
 
 
 {#if chatOpen}
-  <ExplainChat {title} {lang} messages={chat} busy={chatBusy} onSend={sendChat} onClose={() => (chatOpen = false)} />
+  <ExplainChat {title} {lang} textLang={manifest.lang} messages={chat} busy={chatBusy} onSend={sendChat} onClose={() => (chatOpen = false)} />
 {/if}
 
 <style>
