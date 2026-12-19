@@ -132,6 +132,16 @@ key in Settings. The ESV copyright notice is shown in Settings > Credits, and
 shared verses end with "(ESV)". Use is limited to Crossway's non-commercial API
 terms.
 
+## Explain with BT Servant (development)
+
+Put `BTSERVANT_API_KEY=bts_…` in `.env.local` (no `VITE_` prefix, so it is never
+built into the site). `npm run dev` then serves a proxy at `<base>api/explain`
+(`bt-servant-proxy.ts`) that adds the key and forwards questions to
+unfoldingWord's BT Servant (`POST https://api.btservant.ai/api/v1/chat`), and
+the Explain box uses it when no AI service URL is set in Settings. Builds and
+the deployed site contain neither the key nor the route; for the live site,
+host an equivalent proxy and set its URL in Settings.
+
 ## Deploy
 
 Every push to `main` runs `.github/workflows/deploy.yml`: `npm ci`, `check`,

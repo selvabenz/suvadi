@@ -357,14 +357,17 @@
     };
   }
 
+  /** The reader's AI service, or while developing the local BT Servant proxy. */
+  const aiEndpoint = $derived(app.settings.aiEndpoint.trim() || __DEV_AI_ENDPOINT__);
+
   async function askAi(message: string, r: Ref, v: Verse, sel: Selection | null): Promise<string> {
     try {
       const ctx = await aiContext(r, v);
-      return await ask(app.settings.aiEndpoint, app.settings.aiKey, {
+      return await ask(aiEndpoint, app.settings.aiKey, {
         message,
         verse: { ref: formatRef(books, { book: r.book, ch: r.ch, v: v.n }, v.end), text: v.text, translation: manifest?.abbr ?? '' },
         context: { selection: sel?.text, ...ctx },
-      });
+      }, 90000);
     } catch (e) {
       const kind = e instanceof AiError ? e.kind : 'network';
       throw new Error(t(lang, kind === 'noendpoint' ? 'aiNotSet' : kind === 'bad' ? 'aiBadReply' : 'aiFailed'));
@@ -505,7 +508,7 @@
         section={study.section}
         focus={study.focus ?? null}
         note={app.notes[refKey(study.r)]?.text ?? ''}
-        aiEnabled={!!app.settings.aiEndpoint.trim()}
+        aiEnabled={!!aiEndpoint}
         onSaveNote={(text) => study && app.setNote(study.r, text)}
         onShare={(n) => study && share(study.r, study.v, n)}
         onWhatsApp={(n) => study && whatsappText(shareText(study.r, study.v, n))}
