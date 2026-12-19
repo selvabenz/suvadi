@@ -44,7 +44,10 @@ test.describe('study page', () => {
   });
 
   test('explain: circle words and see the original words (ULT)', async ({ page }) => {
-    await openWith(page, { settings: { lang: 'en', translation: 'en-ult' }, place: { book: 'TIT', ch: 1, v: 1 } });
+    await page.route('https://ai.example.test/ask', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ reply: 'ok' }) }),
+    );
+    await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
     await c.locator('.rail .ai').click();
     const words = c.locator('.w');
@@ -74,26 +77,57 @@ test.describe('study page', () => {
     await expect(study).toHaveCount(0);
   });
 
-  test('a question to the AI service carries the verse, its notes and its words', async ({ page }) => {
+  test('Explain answers at once, and Dig deeper continues in a separate chat', async ({ page }) => {
+    const asked: { message: string; selection?: string }[] = [];
     await page.route('https://ai.example.test/ask', async (route) => {
       const body = route.request().postDataJSON();
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ reply: `notes:${body.context.notes.length} words:${body.context.words.length} ref:${body.verse.ref}` }),
-      });
+      asked.push({ message: body.message, selection: body.context.selection });
+      const reply = asked.length === 1
+        ? `notes:${body.context.notes.length} words:${body.context.words.length} ref:${body.verse.ref}`
+        : `follow-up:${body.message}`;
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ reply }) });
     });
     await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
     const c = card(page, '1:1');
     await c.locator('.rail .ai').click();
     await page.locator('.selbar .btn.primary').click();
-    await page.locator('.page .ask input').fill('What is faith here?');
-    await page.locator('.page .ask button[type=submit]').click();
-    const reply = page.locator('.page .ask .reply');
+
+    // no typing: the explanation arrives by itself
+    const reply = page.locator('.page .explain .reply');
     await expect(reply).toContainText('ref:Titus 1:1');
     const [, notes, words] = /notes:(\d+) words:(\d+)/.exec(await reply.innerText())!;
     expect(Number(notes)).toBeGreaterThan(0);
     expect(Number(words)).toBeGreaterThan(0);
+    expect(asked[0].message).toBe('Explain this verse simply.');
+
+    await page.locator('.page .explain .deeper').click();
+    const chat = page.locator('.chat[role=dialog]');
+    await expect(chat.locator('.msg').first()).toContainText('ref:Titus 1:1');
+    await chat.locator('input').fill('What is faith here?');
+    await chat.locator('button[type=submit]').click();
+    await expect(chat.locator('.msg.me')).toHaveText('What is faith here?');
+    await expect(chat.locator('.msg').last()).toHaveText('follow-up:What is faith here?');
+
+    // Escape leaves the chat first, then the study page
+    await page.keyboard.press('Escape');
+    await expect(chat).toHaveCount(0);
+    await expect(reply).toBeVisible();
+  });
+
+  test('Explain on circled words asks about those words', async ({ page }) => {
+    let selection = '';
+    await page.route('https://ai.example.test/ask', async (route) => {
+      selection = route.request().postDataJSON().context.selection ?? '';
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ reply: 'explained' }) });
+    });
+    await openWith(page, { settings: { lang: 'en', translation: 'en-ult', aiEndpoint: 'https://ai.example.test/ask' }, place: { book: 'TIT', ch: 1, v: 1 } });
+    const c = card(page, '1:1');
+    await c.locator('.rail .ai').click();
+    const words = c.locator('.w');
+    const i = (await words.allInnerTexts()).findIndex((w) => w.startsWith('faith'));
+    await words.nth(i).click();
+    await page.locator('.selbar .btn.primary').click();
+    await expect(page.locator('.page .explain .reply')).toHaveText('explained');
+    expect(selection).toContain('faith');
   });
 });
