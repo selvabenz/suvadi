@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the name under the icon on a phone set to Tamil -->
+    <string name="app_name">சுவடி</string>
+    <string name="title_activity_main">சுவடி</string>
+</resources>

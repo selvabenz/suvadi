@@ -149,3 +149,12 @@ All are in `public/fonts/` as woff2; Meera Inimai is the default.
 
 The QR code in "Show on a TV" is drawn with `qrcode-generator` by Kazuhiko
 Arase (https://github.com/kazuhikoarase/qrcode-generator), MIT License.
+
+## Software libraries: Capacitor (Android app)
+
+The Android app (`android/`) runs the web app in a WebView with Capacitor by
+Ionic (https://capacitorjs.com): `@capacitor/core`, `@capacitor/android`,
+`@capacitor/app` and `@capacitor/share`, and `@capacitor-community/keep-awake`
+(https://github.com/capacitor-community/keep-awake). All MIT License. The app
+also links the AndroidX libraries (Apache License 2.0). The Android app ships
+only the Tamil IRV and the ULT of the Scripture texts above (`android/bibles.json`).

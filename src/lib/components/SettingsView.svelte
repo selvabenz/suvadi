@@ -9,6 +9,7 @@
   import GestureDemo from './GestureDemo.svelte';
   import type { ComponentProps } from 'svelte';
   import { speaker } from '../speaker.svelte';
+  import { appBase } from '../url';
 
   type Gesture = ComponentProps<typeof GestureDemo>['kind'];
 
@@ -64,6 +65,8 @@
   const sample = $derived(manifest?.sample || 'ஆதியிலே தேவன் வானத்தையும் பூமியையும் படைத்தார்.');
   const esvUsable = $derived(hasBuildKey() || !!app.settings.esvKey);
   const version: string = __APP_VERSION__;
+  /** The Android app: nothing to install from a browser menu. */
+  const native: boolean = __NATIVE__;
   const autoSteps = [0, 10, 15, 20, 30, 60];
   const uiSteps = [1, 1.15, 1.3, 1.5];
   const gestures: { kind: Gesture; key: StringKey }[] = [
@@ -269,11 +272,13 @@
   <section class="group">
     <h3 class="label"><Icon name="download" size={15} /> {t(lang, 'setApp')}</h3>
     <div class="card rows">
-      <div class="row">
-        <span class="lead"><Icon name="download" size={20} /></span>
-        <span class="rl"><span>{t(lang, 'installApp')}</span><span class="sub">{t(lang, 'installHint')}</span></span>
-        {#if offlineReady}<span class="trail on" title={t(lang, 'offlineReady')}><Icon name="check" size={18} stroke={2.4} /></span>{:else}<span></span>{/if}
-      </div>
+      {#if !native}
+        <div class="row">
+          <span class="lead"><Icon name="download" size={20} /></span>
+          <span class="rl"><span>{t(lang, 'installApp')}</span><span class="sub">{t(lang, 'installHint')}</span></span>
+          {#if offlineReady}<span class="trail on" title={t(lang, 'offlineReady')}><Icon name="check" size={18} stroke={2.4} /></span>{:else}<span></span>{/if}
+        </div>
+      {/if}
       {#if offlineReady}
         <div class="row">
           <span class="lead"><Icon name="check" size={20} /></span>
@@ -310,6 +315,10 @@
           <li>{t(lang, 'attrCode')} <a href="https://github.com/selvabenz/suvadi" target="_blank" rel="noopener">github.com/selvabenz/suvadi</a></li>
         </ul>
       </div>
+      <a class="row noicon" href={`${appBase()}privacy.html`} target="_blank" rel="noopener">
+        <span class="rl"><span>{t(lang, 'privacy')}</span></span>
+        <span class="trail"><Icon name="chevron-right" size={18} /></span>
+      </a>
       <div class="row noicon">
         <span>{t(lang, 'version')}</span>
         <span class="trail">{version}</span>
@@ -375,6 +384,8 @@
 
   .sample { margin: 0; font-size: calc(21px * var(--font-scale)); line-height: var(--line-height, 1.45); text-align: var(--align, left); }
   p.row { margin: 0; }
+  a.row { color: inherit; text-decoration: none; }
+  a.row:active { background: var(--accent-soft); }
   .about { font-size: 14px; line-height: 1.6; }
   .grow { display: flex; align-items: center; gap: 14px; padding: 12px; }
   .grow + .grow, .replay { border-top: 1px solid var(--line); }

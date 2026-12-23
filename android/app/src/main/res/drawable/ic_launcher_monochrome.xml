@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon in one colour, for Android 13+ themed icons (the system tints it).
+     Drawn from public/icons/icon.svg (512 units), scaled to sit inside the
+     safe zone of a 108dp adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.16"
+        android:scaleY="0.16"
+        android:translateX="13.04"
+        android:translateY="7.44">
+        <path
+            android:fillColor="#000000"
+            android:fillAlpha="0.45"
+            android:pathData="M116,246h280a20,20 0 0 1 20,20v52a20,20 0 0 1 -20,20h-280a20,20 0 0 1 -20,-20v-52a20,20 0 0 1 20,-20z" />
+        <path
+            android:fillColor="#000000"
+            android:fillAlpha="0.7"
+            android:pathData="M104,214h304a20,20 0 0 1 20,20v56a20,20 0 0 1 -20,20h-304a20,20 0 0 1 -20,-20v-56a20,20 0 0 1 20,-20z" />
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M94,166h324a22,22 0 0 1 22,22v74a22,22 0 0 1 -22,22h-324a22,22 0 0 1 -22,-22v-74a22,22 0 0 1 22,-22zM109,225a13,13 0 1 0 26,0a13,13 0 1 0 -26,0zM166,200h230a8,8 0 0 1 8,8v0a8,8 0 0 1 -8,8h-230a8,8 0 0 1 -8,-8v-0a8,8 0 0 1 8,-8zM166,236h180a8,8 0 0 1 8,8v0a8,8 0 0 1 -8,8h-180a8,8 0 0 1 -8,-8v-0a8,8 0 0 1 8,-8z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M256,416l-30,-38h60z" />
+    </group>
+</vector>

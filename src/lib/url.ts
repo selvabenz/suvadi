@@ -34,7 +34,13 @@ export function receiverUrl(base: string): string {
   return `${base}?tv=1&receiver=1`;
 }
 
-/** The app's own address, e.g. https://selvabenz.github.io/suvadi/ */
+/**
+ * The app's own address, e.g. https://selvabenz.github.io/suvadi/. The Android
+ * app has none a TV could open (it is https://localhost inside the phone), so
+ * its TV links point to the website.
+ */
 export function appBase(): string {
+  const site = (import.meta.env.VITE_PUBLIC_URL ?? '').trim();
+  if (__NATIVE__ && site) return site.endsWith('/') ? site : `${site}/`;
   return `${location.origin}${import.meta.env.BASE_URL}`;
 }

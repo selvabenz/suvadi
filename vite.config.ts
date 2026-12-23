@@ -4,6 +4,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { btServantProxy } from './bt-servant-proxy.ts';
+import { androidAssets } from './tools/android-assets.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -16,6 +17,11 @@ const base = process.env.BASE_PATH ?? '/';
 // Keep in step with DEFAULT_TRANSLATION in src/lib/data.ts.
 const defaultTranslation = process.env.DEFAULT_TRANSLATION ?? 'ta-irv';
 
+// APP_TARGET=android builds the web part of the Android app (see android/README.md):
+// into dist-android/, without a service worker (the files are inside the app),
+// and with only the Bibles listed in android/bibles.json.
+const native = process.env.APP_TARGET === 'android';
+
 export default defineConfig(({ command, mode }) => {
   // Explain answers from BT Servant while developing: with BTSERVANT_API_KEY in
   // .env.local, `npm run dev` serves a proxy at <base>api/explain that holds the
@@ -24,14 +30,18 @@ export default defineConfig(({ command, mode }) => {
   const aiRoute = `${base}api/explain`;
   return {
     base,
+    build: native ? { outDir: 'dist-android', copyPublicDir: false } : {},
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
+      __NATIVE__: JSON.stringify(native),
       __DEV_AI_ENDPOINT__: JSON.stringify(btsKey ? aiRoute : ''),
     },
     plugins: [
       svelte(),
       ...(btsKey ? [btServantProxy({ key: btsKey, route: aiRoute })] : []),
+      ...(native ? [androidAssets({ bibles: 'android/bibles.json', defaultTranslation })] : []),
       VitePWA({
+        disable: native,
         registerType: 'autoUpdate',
         includeAssets: ['fonts/*.woff2', 'icons/*.png', 'icons/*.svg'],
         manifest: {
