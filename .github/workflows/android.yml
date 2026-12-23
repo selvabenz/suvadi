@@ -1,0 +1,106 @@
+# Build the Android app (android/README.md): a debug APK to try on a phone and
+# the release bundle (.aab) for Google Play.
+#
+# Runs on a version tag (v1.2.3), by hand (Actions > Android > Run workflow),
+# and on pull requests that touch the Android side. The bundle is signed when
+# these repository secrets are set (see android/README.md); without them it is
+# built unsigned, which checks the build but cannot be uploaded to Google Play:
+#   SUVADI_KEYSTORE_BASE64    the upload keystore (.jks), base64
+#   SUVADI_KEYSTORE_PASSWORD  SUVADI_KEY_ALIAS  SUVADI_KEY_PASSWORD
+name: Android
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'tools/android*'
+      - 'e2e-android/**'
+      - 'playwright.android.config.ts'
+      - 'vite.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/lib/native.ts'
+      - 'src/main.ts'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      # dist-android/: the web app with only the Bibles in android/bibles.json,
+      # then copied into the Android project.
+      - name: Web part of the app
+        env:
+          # Crossway ESV API key (repository secret); empty: readers paste their own in Settings.
+          VITE_ESV_API_KEY: ${{ secrets.VITE_ESV_API_KEY }}
+        run: npm run android:sync
+
+      - name: Browser tests of the app's web part
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:android
+
+      - name: Upload key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SUVADI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+            echo "file=$RUNNER_TEMP/upload.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No upload key in the repository secrets: the release bundle is unsigned."
+          fi
+
+      - name: Debug APK and release bundle
+        working-directory: android
+        env:
+          SUVADI_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          SUVADI_KEYSTORE_PASSWORD: ${{ secrets.SUVADI_KEYSTORE_PASSWORD }}
+          SUVADI_KEY_ALIAS: ${{ secrets.SUVADI_KEY_ALIAS }}
+          SUVADI_KEY_PASSWORD: ${{ secrets.SUVADI_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug bundleRelease
+
+      - name: Browser test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-playwright-report
+          path: test-results
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suvadi-android
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30

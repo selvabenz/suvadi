@@ -153,6 +153,7 @@ const STRINGS = {
   attributions: { ta: 'நன்றி மற்றும் உரிமங்கள்', en: 'Credits and licences' },
   attrScripture: { ta: 'வேத வசனங்கள்', en: 'Scripture' },
   edition: { ta: 'பதிப்பு', en: 'edition' },
+  privacy: { ta: 'தனியுரிமைக் கொள்கை', en: 'Privacy policy' },
   attrCode: { ta: 'செயலியின் மூலக் குறியீடு: GPL-3.0,', en: 'App source code: GPL-3.0,' },
   attrOpenBible: { ta: 'தொடர்புடைய வசனங்கள்: OpenBible.info Cross References, CC BY 4.0.', en: 'Related verses: OpenBible.info Cross References, CC BY 4.0.' },
   attrStep: { ta: 'மூல மொழிச் சொற்கள்: STEP Bible TAHOT & TAGNT (Tyndale House, Cambridge), CC BY 4.0.', en: 'Original-language words: STEP Bible TAHOT & TAGNT (Tyndale House, Cambridge), CC BY 4.0.' },

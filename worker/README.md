@@ -81,7 +81,7 @@ replaced with a one-off random id. The dev proxy uses the same rule.
 | Setting | Where | Value |
 |---|---|---|
 | Name and URL | `wrangler.toml` | `suvadi-explain`, https://suvadi-explain.suvadi.workers.dev/ |
-| Allowed pages | `ALLOWED_ORIGINS` in `wrangler.toml` | `https://selvabenz.github.io`, `http://localhost:5173`, `http://localhost:4173` |
+| Allowed pages | `ALLOWED_ORIGINS` in `wrangler.toml` | `https://selvabenz.github.io`, `https://localhost` (the Android app: its WebView serves the app's own files under that address), `http://localhost:5173`, `http://localhost:4173` |
 | Rate limit | `[[ratelimits]]` in `wrangler.toml` | 10 questions a minute per IP address |
 | Key | Worker secret `BTSERVANT_API_KEY` | set with `wrangler secret put`, never in a file |
 | Request size | `MAX_BODY` in `src/index.ts` | 16,000 characters |

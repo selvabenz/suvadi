@@ -14,6 +14,10 @@ translations to be added beside it (see *Adding a translation*).
 
 Live: <https://selvabenz.github.io/suvadi/> (published from `main` by GitHub Actions).
 
+There is also an **Android app** for Google Play, built from the same code
+with the Tamil IRV and the ULT inside it (and the ESV online): see
+[android/README.md](android/README.md).
+
 ## What is on screen
 
 | Tab | What it does |
@@ -37,6 +41,9 @@ which the browser may send to its maker's speech service.)
 
 ```
 .github/workflows/deploy.yml   check + test + build on every push to main, publish dist/ to GitHub Pages
+.github/workflows/android.yml  the Android app: debug APK and release bundle on a version tag, by hand, and on Android pull requests
+android/                       the Android app (Capacitor): Gradle project, icon, signing; bibles.json lists the Bibles packed into it (see android/README.md)
+capacitor.config.ts            the Android app's id, name and web folder
 worker/                        Cloudflare Worker between Explain and BT Servant (holds the key; own deploy, see worker/README.md)
 bt-servant-proxy.ts            the same for npm run dev: /api/explain with the key from .env.local
 tools/build_data.py            USFM + OpenBible + STEP  ->  public/data/   (Python 3.12, stdlib only)
@@ -46,6 +53,9 @@ tools/fetch_uw.py              one-time download of the unfoldingWord sources (U
 tools/migrate_data.py          one-time move of a pre-Suvadi data folder into the per-translation layout
 tools/tests/                   unit tests for the parser (python -m unittest discover -s tools/tests)
 tools/make_icons.ps1           renders public/icons/icon.svg to PNG with headless Edge
+tools/android.mjs              the Android build steps behind npm run android:*
+tools/android-assets.ts        Vite plugin: the Android build gets only the Bibles in android/bibles.json
+public/privacy.html            the privacy policy (website and Android app)
 public/data/translations.json  the translations in the app: id, language, names, licence
 public/data/<id>/manifest.json book list, book names, chapter/verse counts, licence, source hashes
 public/data/<id>/books/*.json  66 files per translation: intro, headings, verses, footnotes, cross-references
@@ -56,6 +66,7 @@ public/data/tn/ twl/           Translation Notes and Words links per chapter, wi
 public/data/tw/ ta/            Translation Words articles (953) and the Academy articles notes cite, shared
 public/fonts/                  Meera Inimai (regular), OFL
 src/lib/a11y.ts                focus handling shared by the dialogs
+src/lib/native.ts              Android app only: the Back button, the share sheet, the screen kept on, status-bar icons
 src/lib/speech.ts              dictation without a browser: the recogniser's language tag, matching a spoken word; the next and previous verse
 src/lib/speaker.svelte.ts      dictation: the browser's SpeechRecognition
 src/lib/                       data loading, reference parsing, verse layout, plan builder, i18n, state, BT Servant call (bts.ts)
@@ -73,6 +84,15 @@ npm run build      # vite build -> dist/ (service worker included)
 npm run test:e2e   # browser tests of the built app (Playwright; PW_CHANNEL=msedge to use the installed Edge)
 npm run preview    # serve dist/ locally
 npm run dev        # dev server at http://localhost:5173
+```
+
+The Android app (JDK 21 and the Android SDK; details in [android/README.md](android/README.md)):
+
+```bash
+npm run android:web      # its web part -> dist-android/
+npm run test:android     # browser tests of that build
+npm run android:apk      # a debug APK to try on a phone
+npm run android:bundle   # the signed release bundle (.aab) for Google Play
 ```
 
 Regenerate the data when a translation's text or a dataset changes:
@@ -210,7 +230,7 @@ be **GitHub Actions** (once). A root domain needs a build with no `BASE_PATH`.
 - Full data build on the 66 real IRV Tamil files: 1,189 chapters, 31,092 verse
   records (two are bridges: Luke 1:68-79, Revelation 12:17-18), 1,419
   footnotes, 3,414 cross-references.
-- `npm run check`, `npm run test` (89 unit tests), `npm run build` and
+- `npm run check`, `npm run test` (94 unit tests), `npm run build` and
   `npx playwright test` (50 browser tests in `e2e/`: reader speed and place, dictation, accessibility,
   long words, study page, notes to WhatsApp, explain, TV link / QR /
   presenting, Bible menu, search and history, settings) run in the deploy
@@ -234,8 +254,10 @@ be **GitHub Actions** (once). A root domain needs a build with no `BASE_PATH`.
   a repeated small word can be highlighted at the wrong place in a long verse.
 - The Translation Notes book and chapter introductions are built
   (`tn/<BOOK>/intro.json`) but not shown yet.
-- Play Store / App Store packaging (a Trusted Web Activity wrapping the PWA) is
-  the next release step after GitHub Pages.
+- The Android app is built and was tried in an emulator (android/README.md,
+  *What was tried on a device*), not yet on a real phone, and it is not on
+  Google Play yet. An iPhone app (the same Capacitor project with an `ios/`
+  folder) is not started.
 
 ## Licence
 

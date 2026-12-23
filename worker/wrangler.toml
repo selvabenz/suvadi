@@ -5,8 +5,9 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 
 [vars]
-# The pages allowed to ask (GitHub Pages site, local dev and preview servers).
-ALLOWED_ORIGINS = "https://selvabenz.github.io,http://localhost:5173,http://localhost:4173"
+# The pages allowed to ask: the GitHub Pages site, the Android app (its WebView
+# serves the app's own files as https://localhost), local dev and preview servers.
+ALLOWED_ORIGINS = "https://selvabenz.github.io,https://localhost,http://localhost:5173,http://localhost:4173"
 
 # At most 10 questions a minute from one IP address.
 [[ratelimits]]

@@ -59,7 +59,8 @@
   let tvFromTap = $state(false);
   let lastView: View = 'read';
   let pushedTv = false; // the app added the #tv history entry (so Back can remove it)
-  let offlineReady = $state(false);
+  // the Android app carries its Bibles: it reads offline from the first start
+  let offlineReady = $state(__NATIVE__);
   // The app tour: all its stops on first use (and from Settings), or, once, a
   // reminder of the features the reader has not used yet.
   type TourKind = 'scroll' | TourStop;
@@ -89,6 +90,47 @@
     else delete document.documentElement.dataset.bold;
     document.documentElement.lang = lang;
   });
+
+  // The Android app: status-bar icons that can be seen on the theme's background
+  // (TV mode has its own theme), and the phone's Back button.
+  $effect(() => {
+    if (!__NATIVE__) return;
+    const theme = app.settings.theme;
+    const tv = view === 'tv' ? app.settings.tvTheme : null;
+    const background = tv ?? (theme === 'system' ? 'system' : ['dark', 'contrast', 'genz'].includes(theme) ? 'dark' : 'light');
+    const apply = () => {
+      // the theme's own background, read after the effect above has set data-theme
+      const color = tv ? (tv === 'dark' ? '#000000' : '#fbfaf6') : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      import('./lib/native').then((n) => n.setBars(background, color));
+    };
+    apply();
+    // the System theme changes with the phone's dark mode
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    dark.addEventListener('change', apply);
+    return () => dark.removeEventListener('change', apply);
+  });
+
+  /**
+   * The phone's Back button (Android app): close what is open, the way Escape
+   * does, then return to the reader. False when there is nothing to go back
+   * from, and the app is then left.
+   */
+  function onBack(): boolean {
+    if (document.querySelector('[role="dialog"], .text.selecting')) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      return true;
+    }
+    if (view === 'tv') {
+      if (tvReceiver) return false;
+      exitTv();
+      return true;
+    }
+    if (view !== 'read') {
+      view = 'read';
+      return true;
+    }
+    return false;
+  }
 
   $effect(() => setEsvKey(app.settings.esvKey));
 
@@ -142,7 +184,8 @@
 
   onMount(async () => {
     await start();
-    if ('serviceWorker' in navigator) {
+    if (__NATIVE__) import('./lib/native').then((n) => n.setBackHandler(onBack));
+    else if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then(() => (offlineReady = true)).catch(() => {});
     }
   });

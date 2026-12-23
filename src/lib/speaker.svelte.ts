@@ -30,6 +30,9 @@ interface Recogniser {
 }
 
 function recogniser(): (new () => Recogniser) | null {
+  // The Android app has no dictation: it has no microphone permission, and a
+  // WebView has no speech service behind this API.
+  if (__NATIVE__) return null;
   const g = globalThis as unknown as Record<string, unknown>;
   return (g.SpeechRecognition ?? g.webkitSpeechRecognition ?? null) as (new () => Recogniser) | null;
 }
